@@ -36,6 +36,7 @@
       <% if (currentUser.role === 'Admin') { %>
         <div class="nav-label" style="margin-top:18px">ADMINISTRATION</div>
         <a href="/admin/users" class="<%= activeNav === 'admin_users' ? 'active' : '' %>">⚙ &nbsp; Users &amp; Staff</a>
+        <a href="/admin/whatsapp-logs" class="<%= activeNav === 'whatsapp_logs' ? 'active' : '' %>">✉ &nbsp; WhatsApp Logs</a>
         <a href="/admin/audit-logs" class="<%= activeNav === 'audit_logs' ? 'active' : '' %>">☰ &nbsp; Audit Logs</a>
       <% } %>
     <% } %>
@@ -75,6 +76,15 @@
 
   <% if (flashMessages && flashMessages.length) { %>
     <% flashMessages.forEach(function(item) { %>
-      <div class="flash <%= item.category %> no-print"><%= item.message %></div>
+      <div class="flash <%= item.category %> no-print" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <span><%= item.message %></span>
+        <% if (item.actionUrl && item.actionLabel) { %>
+          <a class="btn btn-primary btn-small"
+             href="<%= item.actionUrl %>"
+             <% if (item.actionExternal) { %>target="_blank" rel="noopener"<% } %>>
+            <%= item.actionLabel %>
+          </a>
+        <% } %>
+      </div>
     <% }) %>
   <% } %>

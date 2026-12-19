@@ -173,12 +173,12 @@ router.post(
         req.session.postVerifyNext = nextUrl;
       }
 
-      if (waResult.ok) {
+      if (waResult.mode === 'cloud_api' && waResult.ok) {
         req.flash('success', `A 6-digit verification code has been sent via WhatsApp to ${formatPhone(result.user.phone)}.`);
       } else if (process.env.WHATSAPP_OTP_PREVIEW === 'true') {
-        req.flash('success', `WhatsApp API not yet configured. Test OTP for ${formatPhone(result.user.phone)}: ${result.otpCode}`);
+        req.flash('success', `Verification code for ${formatPhone(result.user.phone)}: ${result.otpCode}`);
       } else {
-        req.flash('error', 'Account created, but WhatsApp OTP delivery is not configured yet. Contact clinic reception or try resending once WhatsApp is connected.');
+        req.flash('error', 'Account created. Contact clinic reception on WhatsApp to receive your 6-digit verification code.');
       }
 
       return req.session.save(() => res.redirect('/verify-otp'));
@@ -301,12 +301,12 @@ router.post(
       patientName: result.user.full_name
     });
 
-    if (waResult.ok) {
+    if (waResult.mode === 'cloud_api' && waResult.ok) {
       req.flash('success', `New 6-digit OTP sent to ${formatPhone(result.user.phone)}. (${result.remainingResends} resend(s) remaining)`);
     } else if (process.env.WHATSAPP_OTP_PREVIEW === 'true') {
-      req.flash('success', `Test OTP: ${result.otpCode} (${result.remainingResends} resend(s) remaining)`);
+      req.flash('success', `New OTP for ${formatPhone(result.user.phone)}: ${result.otpCode} (${result.remainingResends} resend(s) remaining)`);
     } else {
-      req.flash('error', `OTP regenerated (${result.remainingResends} resend(s) remaining), but WhatsApp delivery is not configured yet.`);
+      req.flash('error', `OTP regenerated (${result.remainingResends} resend(s) remaining). Contact clinic reception on WhatsApp for your code.`);
     }
 
     return res.redirect('/verify-otp');

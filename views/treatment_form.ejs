@@ -40,7 +40,11 @@
       <input type="date" name="start_date" value="<%= treatment ? fmtDate(treatment.start_date) : today %>">
     </label>
 
-    <label>Status
+    <label>Installment / Invoice Due Date (Optional — triggers WhatsApp due reminder)
+      <input type="date" name="due_date" value="">
+    </label>
+
+    <label class="full">Status
       <select name="status">
         <% ['Ongoing', 'Completed', 'On Hold', 'Cancelled'].forEach(function(st) { %>
           <option value="<%= st %>" <%= treatment && treatment.status === st ? 'selected' : '' %>><%= st %></option>

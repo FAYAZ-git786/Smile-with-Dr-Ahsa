@@ -2,7 +2,7 @@ const { query, withTransaction } = require('./pool');
 const { sanitizeForAudit, generateOtpCode, hashOtp, safeTokenEqual } = require('../lib/security');
 const { normalizePakistaniPhone, formatPakistaniPhone } = require('../lib/phone');
 const { normalizeCNIC } = require('../lib/cnic');
-const { todayISO } = require('../lib/formatters');
+const { formatDateInput, todayISO } = require('../lib/formatters');
 
 const DOC_SEQ_TARGETS = {
   INV: { table: 'invoices', column: 'invoice_number', prefix: 'INV' },
@@ -764,7 +764,7 @@ async function getTodayAppointments(doctorUser = null) {
        JOIN patients p ON p.id = a.patient_id
        WHERE a.appointment_date = $1::date
          AND (a.doctor_id = $2 OR LOWER(a.doctor_name) = LOWER($3))
-       ORDER BY a.appointment_time ASC, a.id ASC`,
+       ORDER BY COALESCE(a.token_number, 999999) ASC, a.appointment_time ASC, a.id ASC`,
       [today, doctorUser.id, doctorUser.full_name]
     );
     return rows;
@@ -775,7 +775,7 @@ async function getTodayAppointments(doctorUser = null) {
      FROM appointments a
      JOIN patients p ON p.id = a.patient_id
      WHERE a.appointment_date = $1::date
-     ORDER BY a.appointment_time ASC, a.id ASC`,
+     ORDER BY COALESCE(a.token_number, 999999) ASC, a.appointment_time ASC, a.id ASC`,
     [today]
   );
   return rows;
@@ -991,7 +991,7 @@ async function listAppointments({ date = '', status = '', q = '', doctorUser = n
 
 async function getAppointmentById(id) {
   const { rows } = await query(
-    `SELECT a.*, p.name AS patient_name, p.patient_code
+    `SELECT a.*, p.name AS patient_name, p.patient_code, p.phone AS patient_phone
      FROM appointments a
      JOIN patients p ON p.id = a.patient_id
      WHERE a.id = $1`,
@@ -1013,39 +1013,101 @@ async function listPatientAppointments(patientId) {
 }
 
 async function createAppointment(data) {
-  let doctorId = data.doctor_id ? Number(data.doctor_id) : null;
-  let doctorName = (data.doctor_name || 'Dr. Asha').trim();
+  return withTransaction(async (client) => {
+    let doctorId = data.doctor_id ? Number(data.doctor_id) : null;
+    let doctorName = (data.doctor_name || 'Dr. Asha').trim();
 
-  if (doctorId) {
-    const docRes = await query(`SELECT id, full_name FROM users WHERE id = $1 AND role = 'Doctor'`, [doctorId]);
-    if (docRes.rows[0]) {
-      doctorName = docRes.rows[0].full_name;
+    if (doctorId) {
+      const docRes = await client.query(`SELECT id, full_name FROM users WHERE id = $1 AND role = 'Doctor'`, [doctorId]);
+      if (docRes.rows[0]) {
+        doctorName = docRes.rows[0].full_name;
+      }
     }
-  }
 
-  const { rows } = await query(
-    `INSERT INTO appointments (patient_id, catalog_id, doctor_id, appointment_date, appointment_time, doctor_name, reason, status, notes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     RETURNING *`,
-    [
-      Number(data.patient_id),
-      data.catalog_id ? Number(data.catalog_id) : null,
-      doctorId,
-      data.appointment_date,
-      data.appointment_time,
-      doctorName,
-      data.reason.trim(),
-      data.status || 'Scheduled',
-      data.notes || null
-    ]
-  );
-  return rows[0];
+    // Serialize daily token generation per date
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1::text))`, [`appt_token:${data.appointment_date}`]);
+    const tokenRes = await client.query(
+      `SELECT COALESCE(MAX(token_number), 0) + 1 AS next_token
+       FROM appointments
+       WHERE appointment_date = $1::date`,
+      [data.appointment_date]
+    );
+    const tokenNumber = Number(tokenRes.rows[0].next_token || 1);
+
+    const { rows } = await client.query(
+      `INSERT INTO appointments
+         (patient_id, catalog_id, doctor_id, appointment_date, appointment_time, doctor_name, reason, status, notes, token_number)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING *`,
+      [
+        Number(data.patient_id),
+        data.catalog_id ? Number(data.catalog_id) : null,
+        doctorId,
+        data.appointment_date,
+        data.appointment_time,
+        doctorName,
+        data.reason.trim(),
+        data.status || 'Scheduled',
+        data.notes || null,
+        tokenNumber
+      ]
+    );
+    return rows[0];
+  });
 }
 
 async function updateAppointmentStatus(id, status) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE appointments SET status = $1 WHERE id = $2 RETURNING *`,
+      [status, id]
+    );
+    const updated = rows[0];
+    if (!updated) return null;
+
+    let turnAlertTarget = null;
+    const apptDateStr = formatDateInput(updated.appointment_date);
+    if (status === 'Completed' && apptDateStr === todayISO()) {
+      const queueRes = await client.query(
+        `SELECT a.*, p.name AS patient_name, p.phone AS patient_phone, p.patient_code
+         FROM appointments a
+         JOIN patients p ON p.id = a.patient_id
+         WHERE a.appointment_date = $1::date AND a.status != 'Cancelled'
+         ORDER BY COALESCE(a.token_number, 999999) ASC, a.appointment_time ASC, a.id ASC`,
+        [apptDateStr]
+      );
+      const queue = queueRes.rows;
+      const idx = queue.findIndex((item) => item.id === updated.id);
+      const candidate = idx !== -1 ? queue[idx + 2] : null;
+      if (
+        candidate &&
+        ['Scheduled', 'Confirmed'].includes(candidate.status) &&
+        !candidate.turn_notified
+      ) {
+        const markRes = await client.query(
+          `UPDATE appointments
+           SET turn_notified = TRUE, turn_notified_at = NOW()
+           WHERE id = $1 AND turn_notified = FALSE
+           RETURNING id`,
+          [candidate.id]
+        );
+        if (markRes.rows.length > 0) {
+          turnAlertTarget = candidate;
+        }
+      }
+    }
+
+    return { updated, turnAlertTarget };
+  });
+}
+
+async function markAppointmentTurnNotified(id) {
   const { rows } = await query(
-    `UPDATE appointments SET status = $1 WHERE id = $2 RETURNING *`,
-    [status, id]
+    `UPDATE appointments
+     SET turn_notified = TRUE, turn_notified_at = NOW()
+     WHERE id = $1
+     RETURNING *`,
+    [id]
   );
   return rows[0] || null;
 }
@@ -1125,14 +1187,15 @@ async function createTreatment(patientId, data) {
     const invoiceNumber = await generateDocNumber(client, 'INV');
     const initialStatus = netAmount === 0 ? 'Paid' : 'Unpaid';
     const invRes = await client.query(
-      `INSERT INTO invoices (invoice_number, patient_id, treatment_id, issue_date, subtotal, discount, total_amount, status, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `INSERT INTO invoices (invoice_number, patient_id, treatment_id, issue_date, due_date, subtotal, discount, total_amount, status, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING *`,
       [
         invoiceNumber,
         Number(patientId),
         treatment.id,
         treatment.start_date,
+        data.due_date || null,
         agreedFee,
         discount,
         netAmount,
@@ -1176,8 +1239,8 @@ async function updateTreatment(id, data) {
     if (invRes.rows[0]) {
       const invId = invRes.rows[0].id;
       await client.query(
-        `UPDATE invoices SET subtotal = $1, discount = $2, total_amount = $3 WHERE id = $4`,
-        [agreedFee, discount, netAmount, invId]
+        `UPDATE invoices SET subtotal = $1, discount = $2, total_amount = $3, due_date = COALESCE($4, due_date) WHERE id = $5`,
+        [agreedFee, discount, netAmount, data.due_date || null, invId]
       );
       await recalculateInvoiceStatus(client, invId);
     }
@@ -1394,6 +1457,107 @@ async function deletePayment(id) {
   });
 }
 
+// ---------------- Phase 3: Reminders & WhatsApp Logs ----------------
+async function getAppointmentsNeedingReminder(tomorrowDateStr) {
+  const { rows } = await query(
+    `SELECT a.*, p.id AS p_id, p.name AS patient_name, p.phone AS patient_phone, p.patient_code
+     FROM appointments a
+     JOIN patients p ON p.id = a.patient_id
+     WHERE a.appointment_date = $1::date
+       AND a.status IN ('Scheduled', 'Confirmed')
+       AND a.reminder_sent_at IS NULL
+       AND p.phone IS NOT NULL
+       AND TRIM(p.phone) <> ''
+     ORDER BY a.appointment_time ASC`,
+    [tomorrowDateStr]
+  );
+  return rows;
+}
+
+async function markAppointmentReminderSent(id) {
+  await query(`UPDATE appointments SET reminder_sent_at = NOW() WHERE id = $1`, [id]);
+}
+
+async function getInvoicesNeedingDueReminder(todayStr, twoDaysAheadStr) {
+  const { rows } = await query(
+    `SELECT i.*, p.name AS patient_name, p.phone AS patient_phone, p.patient_code,
+            COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id), 0)::numeric AS paid_amount,
+            (i.total_amount - COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.invoice_id = i.id), 0))::numeric AS balance_due,
+            CASE
+              WHEN i.due_date = $1::date THEN 'due_today'
+              WHEN i.due_date = $2::date THEN 'due_2day'
+              ELSE NULL
+            END AS reminder_kind
+     FROM invoices i
+     JOIN patients p ON p.id = i.patient_id
+     WHERE i.status IN ('Unpaid', 'Partial')
+       AND i.due_date IS NOT NULL
+       AND p.phone IS NOT NULL
+       AND TRIM(p.phone) <> ''
+       AND (
+         (i.due_date = $1::date AND i.reminder_due_sent_at IS NULL)
+         OR (i.due_date = $2::date AND i.reminder_2day_sent_at IS NULL)
+       )
+     ORDER BY i.due_date ASC, i.id ASC`,
+    [todayStr, twoDaysAheadStr]
+  );
+  return rows.filter((r) => Number(r.balance_due) > 0 && r.reminder_kind);
+}
+
+async function markInvoiceReminderSent(id, kind) {
+  if (kind === 'due_today') {
+    await query(`UPDATE invoices SET reminder_due_sent_at = NOW() WHERE id = $1`, [id]);
+  } else if (kind === 'due_2day') {
+    await query(`UPDATE invoices SET reminder_2day_sent_at = NOW() WHERE id = $1`, [id]);
+  }
+}
+
+async function listWhatsAppLogs({ status = '', templateName = '', q = '', limit = 40, offset = 0 } = {}) {
+  const conditions = [];
+  const params = [];
+
+  if (status) {
+    params.push(status);
+    conditions.push(`w.status = $${params.length}`);
+  }
+  if (templateName) {
+    params.push(templateName);
+    conditions.push(`w.template_name = $${params.length}`);
+  }
+  if (q.trim()) {
+    params.push(`%${q.trim()}%`);
+    const idx = params.length;
+    conditions.push(
+      `(w.phone ILIKE $${idx} OR COALESCE(w.message_body, '') ILIKE $${idx} OR COALESCE(p.name, '') ILIKE $${idx} OR COALESCE(p.patient_code, '') ILIKE $${idx})`
+    );
+  }
+
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const countRes = await query(
+    `SELECT COUNT(*)::int AS total FROM whatsapp_logs w LEFT JOIN patients p ON p.id = w.patient_id ${where}`,
+    params
+  );
+  const total = countRes.rows[0].total;
+
+  params.push(limit);
+  const limitIdx = params.length;
+  params.push(offset);
+  const offsetIdx = params.length;
+
+  const { rows } = await query(
+    `SELECT w.*, p.name AS patient_name, p.patient_code, u.full_name AS sent_by_name
+     FROM whatsapp_logs w
+     LEFT JOIN patients p ON p.id = w.patient_id
+     LEFT JOIN users u ON u.id = w.sent_by
+     ${where}
+     ORDER BY w.created_at DESC, w.id DESC
+     LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+    params
+  );
+
+  return { rows, total };
+}
+
 module.exports = {
   formatPakistaniPhone,
   logAudit,
@@ -1436,7 +1600,13 @@ module.exports = {
   listPatientAppointments,
   createAppointment,
   updateAppointmentStatus,
+  markAppointmentTurnNotified,
   deleteAppointment,
+  getAppointmentsNeedingReminder,
+  markAppointmentReminderSent,
+  getInvoicesNeedingDueReminder,
+  markInvoiceReminderSent,
+  listWhatsAppLogs,
   listPatientTreatments,
   getTreatmentById,
   createTreatment,

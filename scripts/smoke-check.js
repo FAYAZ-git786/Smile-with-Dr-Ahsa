@@ -9,6 +9,16 @@ const { formatMoney, formatDateInput, formatDateTimePKT, formatTimeShort } = req
 const { formatPakistaniPhone, normalizePakistaniPhone } = require('../lib/phone');
 const { normalizeCNIC } = require('../lib/cnic');
 const { hashPassword, verifyPassword, generateOtpCode, hashOtp, generateTempPassword } = require('../lib/security');
+const { signInvoiceToken, verifyInvoiceToken, generateInvoicePdfBuffer } = require('../lib/pdf');
+const { addDaysToISODate } = require('../lib/scheduler');
+const {
+  getWhatsAppMode,
+  buildWhatsAppWebUrl,
+  buildTurnAlertText,
+  buildAppointmentConfirmationText,
+  buildInvoiceBillText,
+  buildPaymentReceiptText
+} = require('../lib/whatsapp');
 
 async function verifyUnitHelpers() {
   assert.strictEqual(normalizePakistaniPhone('0300-1234567'), '923001234567');
@@ -30,7 +40,37 @@ async function verifyUnitHelpers() {
   const hash = await hashPassword('ClinicPass#2026');
   assert.strictEqual(await verifyPassword('ClinicPass#2026', hash), true);
   assert.strictEqual(await verifyPassword('WrongPass', hash), false);
-  console.log('Verified password hashing, OTP, CNIC, and Pakistani phone normalization.');
+
+  const tok = signInvoiceToken(42, 'INV-2026-0042');
+  assert.strictEqual(verifyInvoiceToken(42, 'INV-2026-0042', tok), true);
+  assert.strictEqual(verifyInvoiceToken(42, 'INV-2026-0042', 'invalid'), false);
+  assert.strictEqual(addDaysToISODate('2026-12-31', 1), '2027-01-01');
+  assert.strictEqual(addDaysToISODate('2026-12-30', 2), '2027-01-01');
+
+  const pdfBuf = await generateInvoicePdfBuffer({
+    id: 1,
+    invoice_number: 'INV-2026-0001',
+    status: 'Partial',
+    issue_date: '2026-12-18',
+    due_date: '2026-12-25',
+    patient_name: 'Test Patient',
+    patient_code: 'P-001',
+    patient_phone: '923001234567',
+    treatment_name: 'Braces',
+    subtotal: 150000,
+    discount: 0,
+    total_amount: 150000,
+    paid_amount: 30000,
+    balance_due: 120000,
+    payments: [{ receipt_number: 'RCP-2026-0001', payment_date: '2026-12-18', method: 'Cash', amount: 30000 }]
+  });
+  assert(Buffer.isBuffer(pdfBuf) && pdfBuf.slice(0, 4).toString() === '%PDF', 'Generated buffer must be a valid PDF');
+
+  const waUrl = buildWhatsAppWebUrl('923001234567', 'Hello SmileCare');
+  assert.strictEqual(waUrl, 'https://wa.me/923001234567?text=Hello%20SmileCare');
+  const turnText = buildTurnAlertText({ appointment: { token_number: 3 }, patient: { name: 'Ayesha' } });
+  assert(turnText.includes('Token No: 3') && turnText.includes('Ayesha'), 'Turn alert text must include patient and token');
+  console.log('Verified password hashing, OTP, CNIC, phone normalization, PDF generation, WhatsApp Web links, and scheduler dates.');
 }
 
 async function verifyTemplates() {
@@ -41,6 +81,14 @@ async function verifyTemplates() {
     clinic: { name: 'Smile With Dr. Asha Dental & Skin Clinic', subtitle: 'Clifton, Karachi', phone: '+92-300-0000000' },
     currentUser: { id: 1, username: 'admin', full_name: 'Clinic Admin', role: 'Admin', must_change_password: false, patient_id: 1 },
     csrfToken: 'test-csrf-token',
+    whatsappMode: getWhatsAppMode(),
+    waHelpers: {
+      buildWhatsAppWebUrl,
+      buildAppointmentConfirmationText,
+      buildTurnAlertText,
+      buildInvoiceBillText,
+      buildPaymentReceiptText
+    },
     nextUrl: '/',
     money: formatMoney,
     fmtDate: formatDateInput,
@@ -65,7 +113,7 @@ async function verifyTemplates() {
     appointments: [],
     doctors: [],
     invoices: [],
-    filters: { q: '', date: '', status: '', method: '', role: '', action: '', entityType: '', userId: '', dateFrom: '', dateTo: '' },
+    filters: { q: '', date: '', status: '', method: '', role: '', action: '', entityType: '', userId: '', dateFrom: '', dateTo: '', templateName: '' },
     services: [],
     service: null,
     catalog: [],
@@ -141,7 +189,10 @@ async function verifyServerRoutes() {
     const apiUnknownRes = await fetch(`${baseUrl}/api/v1/unknown`);
     assert.strictEqual(apiUnknownRes.status, 401, 'Expected 401 on unauthenticated /api/v1/unknown');
 
-    console.log('Verified auth gates, CSRF protection, and public routes.');
+    const cronUnauthRes = await fetch(`${baseUrl}/api/v1/cron/reminders`, { method: 'POST' });
+    assert.strictEqual(cronUnauthRes.status, 401, 'Expected 401 on unauthorized /api/v1/cron/reminders');
+
+    console.log('Verified auth gates, CSRF protection, cron auth, and public routes.');
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

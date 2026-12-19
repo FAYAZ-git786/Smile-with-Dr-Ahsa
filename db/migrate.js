@@ -21,11 +21,33 @@ async function normalizeExistingPhones() {
   }
 }
 
+async function backfillAppointmentTokens() {
+  const { rowCount } = await query(`
+    WITH numbered AS (
+      SELECT id,
+             ROW_NUMBER() OVER (
+               PARTITION BY appointment_date
+               ORDER BY appointment_time ASC, id ASC
+             ) AS seq_token
+      FROM appointments
+      WHERE token_number IS NULL
+    )
+    UPDATE appointments a
+    SET token_number = numbered.seq_token
+    FROM numbered
+    WHERE a.id = numbered.id
+  `);
+  if (rowCount > 0) {
+    console.log(`Backfilled daily token numbers for ${rowCount} existing appointment(s).`);
+  }
+}
+
 async function main() {
   try {
     console.log('Applying SmileCare PostgreSQL schema...');
     await applySchema();
     await normalizeExistingPhones();
+    await backfillAppointmentTokens();
     console.log('PostgreSQL schema applied successfully.');
   } catch (err) {
     console.error('Failed to apply schema:', err.message);

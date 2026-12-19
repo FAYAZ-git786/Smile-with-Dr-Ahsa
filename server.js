@@ -18,6 +18,15 @@ const {
   formatPhone
 } = require('./lib/formatters');
 const { attachCurrentUser, csrfProtection } = require('./lib/middleware');
+const { startReminderScheduler } = require('./lib/scheduler');
+const {
+  getWhatsAppMode,
+  buildWhatsAppWebUrl,
+  buildAppointmentConfirmationText,
+  buildTurnAlertText,
+  buildInvoiceBillText,
+  buildPaymentReceiptText
+} = require('./lib/whatsapp');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const portalRoutes = require('./routes/portal');
@@ -86,6 +95,14 @@ function createApp({ useMemorySession = false } = {}) {
     res.locals.fmtDateTime = formatDateTimePKT;
     res.locals.fmtTime = formatTimeShort;
     res.locals.fmtPhone = formatPhone;
+    res.locals.whatsappMode = getWhatsAppMode();
+    res.locals.waHelpers = {
+      buildWhatsAppWebUrl,
+      buildAppointmentConfirmationText,
+      buildTurnAlertText,
+      buildInvoiceBillText,
+      buildPaymentReceiptText
+    };
     res.locals.activeNav = '';
     next();
   });
@@ -149,6 +166,9 @@ async function startServer() {
   const app = createApp();
   return app.listen(port, () => {
     console.log(`SmileCare server running at http://127.0.0.1:${port}`);
+    if (process.env.ENABLE_REMINDER_SCHEDULER !== 'false') {
+      startReminderScheduler();
+    }
   });
 }
 

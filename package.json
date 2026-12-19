@@ -24,6 +24,8 @@
     "express": "^4.21.1",
     "express-session": "^1.19.0",
     "helmet": "^8.0.0",
+    "node-cron": "^4.6.0",
+    "pdfkit": "^0.21.0",
     "pg": "^8.13.1"
   }
 }

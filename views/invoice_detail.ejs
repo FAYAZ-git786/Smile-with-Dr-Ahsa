@@ -8,6 +8,14 @@
     <% if (!isPatient && invoice.treatment_id && Number(invoice.balance_due) > 0) { %>
       <a class="btn btn-primary" href="/payments/add/<%= invoice.treatment_id %>">＋ Record payment</a>
     <% } %>
+    <% if (!isPatient && invoice.patient_phone) { %>
+      <% const invMsg = waHelpers.buildInvoiceBillText({ invoice, patient: { name: invoice.patient_name } }); %>
+      <% const waInvUrl = waHelpers.buildWhatsAppWebUrl(invoice.patient_phone, invMsg); %>
+      <% if (waInvUrl) { %>
+        <a class="btn btn-outline" href="<%= waInvUrl %>" target="_blank" rel="noopener">Send via WhatsApp (Free)</a>
+      <% } %>
+    <% } %>
+    <a class="btn btn-outline" href="<%= isPatient ? '/portal/invoices/' + invoice.id + '/pdf' : '/invoices/' + invoice.id + '/pdf' %>" target="_blank">Download PDF</a>
     <button class="btn btn-outline" onclick="window.print()">Print invoice</button>
   </div>
 </div>

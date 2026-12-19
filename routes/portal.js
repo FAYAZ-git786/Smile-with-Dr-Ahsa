@@ -1,6 +1,8 @@
 const express = require('express');
 const repo = require('../db/repository');
 const { asyncHandler, todayISO } = require('../lib/formatters');
+const { generateInvoicePdfBuffer } = require('../lib/pdf');
+const { sendAppointmentConfirmationWhatsApp } = require('../lib/whatsapp');
 const { requireRoles, getClientIp } = require('../lib/middleware');
 
 const router = express.Router();
@@ -89,29 +91,40 @@ router.post(
       return res.redirect('/portal/book');
     }
 
-    const created = await repo.createAppointment({
-      patient_id: req.user.patient_id,
-      catalog_id: req.body.catalog_id || null,
-      doctor_id: req.body.doctor_id || null,
-      appointment_date,
-      appointment_time,
-      doctor_name: req.body.doctor_name || 'Dr. Asha',
-      reason,
-      status: 'Scheduled',
-      notes: (req.body.notes || '').trim()
-    });
+    const [patient, created] = await Promise.all([
+      repo.getPatientById(req.user.patient_id),
+      repo.createAppointment({
+        patient_id: req.user.patient_id,
+        catalog_id: req.body.catalog_id || null,
+        doctor_id: req.body.doctor_id || null,
+        appointment_date,
+        appointment_time,
+        doctor_name: req.body.doctor_name || 'Dr. Asha',
+        reason,
+        status: 'Scheduled',
+        notes: (req.body.notes || '').trim()
+      })
+    ]);
+
+    if (patient && patient.phone) {
+      await sendAppointmentConfirmationWhatsApp({
+        appointment: created,
+        patient,
+        sentBy: req.user.id
+      });
+    }
 
     await repo.logAudit({
       user: req.user,
       action: 'CREATE',
       entityType: 'appointment',
       entityId: created.id,
-      summary: `Patient ${req.user.full_name} booked appointment #${created.id} on ${appointment_date} at ${appointment_time}`,
+      summary: `Patient ${req.user.full_name} booked appointment #${created.id} (Token #${created.token_number}) on ${appointment_date} at ${appointment_time}`,
       newValues: created,
       ipAddress: getClientIp(req)
     });
 
-    req.flash('success', `Appointment booked for ${appointment_date} at ${appointment_time}.`);
+    req.flash('success', `Appointment booked for ${appointment_date} at ${appointment_time} (Token #${created.token_number}).`);
     return res.redirect('/portal');
   })
 );
@@ -218,6 +231,24 @@ router.get(
       return res.status(403).render('error', { title: 'Access Denied', message: 'You can only view your own invoices.' });
     }
     res.render('invoice_detail', { activeNav: 'portal', invoice });
+  })
+);
+
+router.get(
+  '/invoices/:id/pdf',
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    const invoice = id ? await repo.getInvoiceById(id) : null;
+    if (!invoice) {
+      return res.status(404).render('error', { title: 'Not Found', message: 'Invoice not found.' });
+    }
+    if (!req.user.patient_id || invoice.patient_id !== req.user.patient_id) {
+      return res.status(403).render('error', { title: 'Access Denied', message: 'You can only download your own invoices.' });
+    }
+    const pdfBuffer = await generateInvoicePdfBuffer(invoice);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${invoice.invoice_number}.pdf"`);
+    res.send(pdfBuffer);
   })
 );
 

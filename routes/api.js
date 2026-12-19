@@ -3,6 +3,15 @@ const repo = require('../db/repository');
 const { checkConnection } = require('../db/pool');
 const { asyncHandler, todayISO } = require('../lib/formatters');
 const { normalizePakistaniPhone } = require('../lib/phone');
+const { safeTokenEqual } = require('../lib/security');
+const {
+  sendAppointmentConfirmationWhatsApp,
+  sendTurnAlertWhatsApp,
+  sendInvoiceBillWhatsApp,
+  sendPaymentReceiptWhatsApp,
+  retryWhatsAppLog
+} = require('../lib/whatsapp');
+const { runDailyReminders } = require('../lib/scheduler');
 const { requireAuth, requireRoles, getClientIp } = require('../lib/middleware');
 
 const router = express.Router();
@@ -18,6 +27,26 @@ router.get(
   asyncHandler(async (req, res) => {
     await checkConnection();
     res.json({ status: 'ok', service: 'smilecare-api', database: 'postgresql' });
+  })
+);
+
+// Render Cron / External Scheduler endpoint (authorized by CRON_SECRET or Admin session)
+router.post(
+  '/cron/reminders',
+  asyncHandler(async (req, res) => {
+    const cronSecret = (process.env.CRON_SECRET || '').trim();
+    const bearer = (req.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+    const headerSecret = (req.get('x-cron-secret') || bearer || '').trim();
+
+    const authorizedBySecret = Boolean(cronSecret && safeTokenEqual(headerSecret, cronSecret));
+    const authorizedByAdmin = Boolean(req.user && req.user.role === 'Admin');
+
+    if (!authorizedBySecret && !authorizedByAdmin) {
+      return res.status(401).json({ error: 'Unauthorized cron trigger.' });
+    }
+
+    const summary = await runDailyReminders();
+    return res.json({ ok: true, summary });
   })
 );
 
@@ -278,13 +307,23 @@ router.post(
     if (!parseId(patient_id) || !appointment_date || !appointment_time || !reason) {
       return res.status(400).json({ error: 'patient_id, appointment_date, appointment_time, and reason are required' });
     }
-    const created = await repo.createAppointment(req.body);
+    const [patient, created] = await Promise.all([
+      repo.getPatientById(parseId(patient_id)),
+      repo.createAppointment(req.body)
+    ]);
+    if (patient && patient.phone) {
+      await sendAppointmentConfirmationWhatsApp({
+        appointment: created,
+        patient,
+        sentBy: req.user.id
+      });
+    }
     await repo.logAudit({
       user: req.user,
       action: 'CREATE',
       entityType: 'appointment',
       entityId: created.id,
-      summary: `API booked appointment #${created.id}`,
+      summary: `API booked appointment #${created.id} (Token #${created.token_number})`,
       newValues: created,
       ipAddress: getClientIp(req)
     });
@@ -310,7 +349,16 @@ router.patch(
       return res.status(403).json({ error: 'You can only update your own appointments.' });
     }
 
-    const updated = await repo.updateAppointmentStatus(id, status);
+    const result = await repo.updateAppointmentStatus(id, status);
+    const updated = result.updated;
+    if (result.turnAlertTarget) {
+      const target = result.turnAlertTarget;
+      await sendTurnAlertWhatsApp({
+        appointment: target,
+        patient: { id: target.patient_id, name: target.patient_name, phone: target.patient_phone },
+        sentBy: req.user.id
+      });
+    }
     await repo.logAudit({
       user: req.user,
       action: 'UPDATE',
@@ -366,6 +414,13 @@ router.post(
       doctor_id: req.user.role === 'Doctor' ? req.user.id : req.body.doctor_id,
       start_date: req.body.start_date || todayISO()
     });
+    if (patient.phone) {
+      await sendInvoiceBillWhatsApp({
+        invoice: { ...result.invoice, paid_amount: 0, balance_due: result.invoice.total_amount },
+        patient,
+        sentBy: req.user.id
+      });
+    }
     await repo.logAudit({
       user: req.user,
       action: 'CREATE',
@@ -475,8 +530,23 @@ router.post(
     if (Number.isNaN(amount) || amount <= 0) {
       return res.status(400).json({ error: 'Payment amount must be greater than zero' });
     }
+    const treatment = await repo.getTreatmentById(treatmentId);
+    if (!treatment) return res.status(404).json({ error: 'Treatment not found' });
+
     const payment = await repo.recordPayment(treatmentId, req.body);
-    if (!payment) return res.status(404).json({ error: 'Treatment not found' });
+    const refreshed = await repo.getTreatmentById(treatmentId);
+    if (treatment.patient_phone) {
+      await sendPaymentReceiptWhatsApp({
+        payment,
+        patient: {
+          id: treatment.patient_id,
+          name: treatment.patient_name,
+          phone: treatment.patient_phone
+        },
+        remainingBalance: refreshed ? Math.max(0, Number(refreshed.balance || 0)) : 0,
+        sentBy: req.user.id
+      });
+    }
 
     await repo.logAudit({
       user: req.user,
@@ -529,6 +599,33 @@ router.get(
       offset: Math.max(0, Number(req.query.offset || 0))
     });
     res.json({ data: result.rows, total: result.total });
+  })
+);
+
+// WhatsApp Logs REST API (Admin only)
+router.get(
+  '/whatsapp-logs',
+  requireRoles('Admin'),
+  asyncHandler(async (req, res) => {
+    const result = await repo.listWhatsAppLogs({
+      status: req.query.status || '',
+      templateName: req.query.template_name || '',
+      q: req.query.q || '',
+      limit: Math.min(100, Number(req.query.limit || 40)),
+      offset: Math.max(0, Number(req.query.offset || 0))
+    });
+    res.json({ data: result.rows, total: result.total });
+  })
+);
+
+router.post(
+  '/whatsapp-logs/:id/retry',
+  requireRoles('Admin'),
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'Invalid log ID' });
+    const result = await retryWhatsAppLog(id, req.user.id);
+    res.json(result);
   })
 );
 

@@ -51,10 +51,11 @@
       <% if (appointments.length) { %>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Date &amp; Time</th><th>Doctor</th><th>Reason</th><th>Status</th><th class="right">Action</th></tr></thead>
+            <thead><tr><th>Token</th><th>Date &amp; Time</th><th>Doctor</th><th>Reason</th><th>Status</th><th class="right">Action</th></tr></thead>
             <tbody>
               <% appointments.forEach(function(a) { %>
                 <tr>
+                  <td><span class="code">#<%= a.token_number || '-' %></span></td>
                   <td><b><%= fmtDate(a.appointment_date) %></b><br><small><%= fmtTime(a.appointment_time) %></small></td>
                   <td><%= a.doctor_name %></td>
                   <td><%= a.reason %></td>

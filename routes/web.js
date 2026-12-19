@@ -5,7 +5,14 @@ const { asyncHandler, todayISO, formatPhone } = require('../lib/formatters');
 const { normalizePakistaniPhone } = require('../lib/phone');
 const { normalizeCNIC } = require('../lib/cnic');
 const { hashPassword, generateTempPassword } = require('../lib/security');
-const { sendWalkInCredentialsWhatsApp } = require('../lib/whatsapp');
+const { verifyInvoiceToken, generateInvoicePdfBuffer } = require('../lib/pdf');
+const {
+  sendWalkInCredentialsWhatsApp,
+  sendAppointmentConfirmationWhatsApp,
+  sendTurnAlertWhatsApp,
+  sendInvoiceBillWhatsApp,
+  sendPaymentReceiptWhatsApp
+} = require('../lib/whatsapp');
 const { requireAuth, requireRoles, getClientIp } = require('../lib/middleware');
 
 const router = express.Router();
@@ -13,6 +20,11 @@ const router = express.Router();
 function parseId(raw) {
   const num = Number(raw);
   return Number.isInteger(num) && num > 0 ? num : null;
+}
+
+function waFlashAction(wa, label) {
+  if (!wa || wa.mode !== 'web_free' || !wa.waUrl) return null;
+  return { url: wa.waUrl, label, external: true };
 }
 
 function isDoctorOwner(appointment, user) {
@@ -31,6 +43,23 @@ router.get(
       application: 'SmileCare',
       database: 'PostgreSQL'
     });
+  })
+);
+
+// Signed public Invoice PDF link (used as document attachment URL for Meta WhatsApp Cloud API)
+router.get(
+  '/public/invoices/:id/pdf',
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    const token = (req.query.token || '').trim();
+    const invoice = id ? await repo.getInvoiceById(id) : null;
+    if (!invoice || !verifyInvoiceToken(invoice.id, invoice.invoice_number, token)) {
+      return res.status(403).send('Invalid or expired invoice PDF link.');
+    }
+    const pdfBuffer = await generateInvoicePdfBuffer(invoice);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${invoice.invoice_number}.pdf"`);
+    res.send(pdfBuffer);
   })
 );
 
@@ -164,15 +193,22 @@ router.post(
           patientId: patient.id,
           phone: user.phone,
           patientName: patient.name,
-          tempPassword
+          tempPassword,
+          sentBy: req.user.id
         });
 
-        if (wa.ok) {
+        if (wa.mode === 'web_free' && wa.waUrl) {
+          req.flash(
+            'success',
+            `Patient ${patient.name} registered! Portal login: ${formatPhone(user.phone)} | Temp password: ${tempPassword}.`,
+            waFlashAction(wa, 'Send Login via WhatsApp Web (Free) →')
+          );
+        } else if (wa.ok) {
           req.flash('success', `Patient ${patient.name} registered and portal credentials sent via WhatsApp to ${formatPhone(user.phone)}.`);
         } else if (process.env.WHATSAPP_OTP_PREVIEW === 'true') {
-          req.flash('success', `Patient ${patient.name} registered! Portal login: ${formatPhone(user.phone)} | Temp password: ${tempPassword} (WhatsApp API not configured yet).`);
+          req.flash('success', `Patient ${patient.name} registered! Portal login: ${formatPhone(user.phone)} | Temp password: ${tempPassword}.`);
         } else {
-          req.flash('success', `Patient ${patient.name} registered with portal account (temporary password generated: ${tempPassword} — share privately with patient since WhatsApp API is not yet configured).`);
+          req.flash('success', `Patient ${patient.name} registered with portal account (temporary password: ${tempPassword}).`);
         }
       } else {
         req.flash('success', `Patient ${patient.name} registered successfully.`);
@@ -216,13 +252,20 @@ router.post(
         patientId: patient.id,
         phone: user.phone,
         patientName: patient.name,
-        tempPassword
+        tempPassword,
+        sentBy: req.user.id
       });
 
-      if (wa.ok) {
+      if (wa.mode === 'web_free' && wa.waUrl) {
+        req.flash(
+          'success',
+          `Portal account created for ${formatPhone(user.phone)}. Temporary password: ${tempPassword}.`,
+          waFlashAction(wa, 'Send Login via WhatsApp Web (Free) →')
+        );
+      } else if (wa.ok) {
         req.flash('success', `Portal account created and temporary password sent on WhatsApp to ${formatPhone(user.phone)}.`);
       } else {
-        req.flash('success', `Portal account created for ${formatPhone(user.phone)}. Temporary password: ${tempPassword} (WhatsApp API not yet configured; share securely with patient).`);
+        req.flash('success', `Portal account created for ${formatPhone(user.phone)}. Temporary password: ${tempPassword}.`);
       }
     } catch (err) {
       req.flash('error', err.message || 'Could not create portal account.');
@@ -421,29 +464,45 @@ router.post(
       return res.redirect('/appointments/add');
     }
 
-    const created = await repo.createAppointment({
-      patient_id,
-      catalog_id: req.body.catalog_id || null,
-      doctor_id: req.body.doctor_id || null,
-      appointment_date,
-      appointment_time,
-      doctor_name: req.body.doctor_name || 'Dr. Asha',
-      reason,
-      status: req.body.status || 'Scheduled',
-      notes: (req.body.notes || '').trim()
-    });
+    const [patient, created] = await Promise.all([
+      repo.getPatientById(patient_id),
+      repo.createAppointment({
+        patient_id,
+        catalog_id: req.body.catalog_id || null,
+        doctor_id: req.body.doctor_id || null,
+        appointment_date,
+        appointment_time,
+        doctor_name: req.body.doctor_name || 'Dr. Asha',
+        reason,
+        status: req.body.status || 'Scheduled',
+        notes: (req.body.notes || '').trim()
+      })
+    ]);
+
+    let waConfirm = null;
+    if (patient && patient.phone) {
+      waConfirm = await sendAppointmentConfirmationWhatsApp({
+        appointment: created,
+        patient,
+        sentBy: req.user.id
+      });
+    }
 
     await repo.logAudit({
       user: req.user,
       action: 'CREATE',
       entityType: 'appointment',
       entityId: created.id,
-      summary: `Booked appointment #${created.id} for patient #${patient_id} on ${appointment_date} at ${appointment_time}`,
+      summary: `Booked appointment #${created.id} (Token #${created.token_number}) for patient #${patient_id} on ${appointment_date} at ${appointment_time}`,
       newValues: created,
       ipAddress: getClientIp(req)
     });
 
-    req.flash('success', 'Appointment scheduled.');
+    req.flash(
+      'success',
+      `Appointment scheduled (Token #${created.token_number}).`,
+      waFlashAction(waConfirm, 'Send Confirmation on WhatsApp (Free) →')
+    );
     return res.redirect('/appointments');
   })
 );
@@ -467,7 +526,9 @@ router.post(
       return res.status(403).render('error', { title: 'Access Denied', message: 'You can only update your own appointments.' });
     }
 
-    const updated = await repo.updateAppointmentStatus(id, status);
+    const result = await repo.updateAppointmentStatus(id, status);
+    const updated = result.updated;
+
     await repo.logAudit({
       user: req.user,
       action: 'UPDATE',
@@ -479,8 +540,80 @@ router.post(
       ipAddress: getClientIp(req)
     });
 
-    req.flash('success', `Appointment marked as ${status}.`);
+    let flashMsg = `Appointment marked as ${status}.`;
+    let flashAction = null;
+    if (result.turnAlertTarget) {
+      const target = result.turnAlertTarget;
+      const wa = await sendTurnAlertWhatsApp({
+        appointment: target,
+        patient: { id: target.patient_id, name: target.patient_name, phone: target.patient_phone },
+        sentBy: req.user.id
+      });
+      if (wa.mode === 'web_free' && wa.waUrl) {
+        flashMsg += ` Token #${target.token_number} (${target.patient_name}) is 2nd in queue — click to send free WhatsApp alert:`;
+        flashAction = waFlashAction(wa, `Notify Token #${target.token_number} on WhatsApp (Free) →`);
+      } else {
+        flashMsg += wa.ok
+          ? ` Auto turn alert sent to Token #${target.token_number} (${target.patient_name}).`
+          : ` Auto turn alert logged for Token #${target.token_number} (${target.patient_name}).`;
+      }
+    }
+
+    req.flash('success', flashMsg, flashAction);
     return res.redirect(req.get('Referer') || '/appointments');
+  })
+);
+
+router.post(
+  '/appointments/:id/notify',
+  requireRoles('Admin', 'Doctor', 'Receptionist'),
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    const appt = id ? await repo.getAppointmentById(id) : null;
+    if (!appt) {
+      return res.status(404).render('error', { title: 'Not Found', message: 'Appointment not found.' });
+    }
+    if (req.user.role === 'Doctor' && !isDoctorOwner(appt, req.user)) {
+      return res.status(403).render('error', { title: 'Access Denied', message: 'You can only notify your own appointments.' });
+    }
+    if (!appt.patient_phone) {
+      req.flash('error', `Cannot send turn alert: ${appt.patient_name} has no mobile number on file.`);
+      return res.redirect(req.get('Referer') || '/');
+    }
+
+    const wa = await sendTurnAlertWhatsApp({
+      appointment: appt,
+      patient: { id: appt.patient_id, name: appt.patient_name, phone: appt.patient_phone },
+      sentBy: req.user.id
+    });
+    await repo.markAppointmentTurnNotified(appt.id);
+
+    await repo.logAudit({
+      user: req.user,
+      action: 'UPDATE',
+      entityType: 'appointment',
+      entityId: appt.id,
+      summary: `Sent manual WhatsApp turn alert to ${appt.patient_name} (Token #${appt.token_number || '-'})`,
+      newValues: { turn_notified: true, whatsapp_status: wa.status },
+      ipAddress: getClientIp(req)
+    });
+
+    if (req.body.open_wa === '1' && wa.waUrl) {
+      return res.redirect(wa.waUrl);
+    }
+
+    if (wa.mode === 'web_free' && wa.waUrl) {
+      req.flash(
+        'success',
+        `Turn alert prepared for ${appt.patient_name} (Token #${appt.token_number || '-'}).`,
+        waFlashAction(wa, 'Open WhatsApp Web to Send (Free) →')
+      );
+    } else if (wa.ok) {
+      req.flash('success', `Turn alert sent on WhatsApp to ${appt.patient_name} (Token #${appt.token_number || '-'}).`);
+    } else {
+      req.flash('error', `Turn alert logged (${wa.status}): ${wa.error || 'WhatsApp delivery not active yet.'}`);
+    }
+    return res.redirect(req.get('Referer') || '/');
   })
 );
 
@@ -696,9 +829,19 @@ router.post(
       agreed_fee,
       discount,
       start_date: req.body.start_date || todayISO(),
+      due_date: req.body.due_date || null,
       status: req.body.status || 'Ongoing',
       notes: (req.body.notes || '').trim()
     });
+
+    let waInvoice = null;
+    if (patient.phone) {
+      waInvoice = await sendInvoiceBillWhatsApp({
+        invoice: { ...invoice, paid_amount: 0, balance_due: invoice.total_amount },
+        patient,
+        sentBy: req.user.id
+      });
+    }
 
     await repo.logAudit({
       user: req.user,
@@ -720,7 +863,11 @@ router.post(
       ipAddress: getClientIp(req)
     });
 
-    req.flash('success', `Treatment added and invoice ${invoice.invoice_number} generated.`);
+    req.flash(
+      'success',
+      `Treatment added and invoice ${invoice.invoice_number} generated.`,
+      waFlashAction(waInvoice, 'Send Invoice on WhatsApp (Free) →')
+    );
     return res.redirect(`/patients/${patientId}`);
   })
 );
@@ -770,6 +917,7 @@ router.post(
       agreed_fee,
       discount,
       start_date: req.body.start_date || todayISO(),
+      due_date: req.body.due_date || null,
       status: req.body.status || 'Ongoing',
       notes: (req.body.notes || '').trim()
     });
@@ -839,6 +987,20 @@ router.get(
   })
 );
 
+router.get(
+  '/invoices/:id/pdf',
+  requireRoles('Admin', 'Receptionist'),
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    const invoice = id ? await repo.getInvoiceById(id) : null;
+    if (!invoice) return res.status(404).render('error', { title: 'Not Found', message: 'Invoice not found.' });
+    const pdfBuffer = await generateInvoicePdfBuffer(invoice);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${invoice.invoice_number}.pdf"`);
+    res.send(pdfBuffer);
+  })
+);
+
 // Payments & Receipts (Admin & Receptionist; Delete is Admin only)
 router.get(
   '/payments',
@@ -892,6 +1054,22 @@ router.post(
       note: (req.body.note || '').trim()
     });
 
+    const refreshedTreatment = await repo.getTreatmentById(treatmentId);
+    const remainingBalance = refreshedTreatment ? Math.max(0, Number(refreshedTreatment.balance || 0)) : 0;
+    let waReceipt = null;
+    if (treatment.patient_phone) {
+      waReceipt = await sendPaymentReceiptWhatsApp({
+        payment,
+        patient: {
+          id: treatment.patient_id,
+          name: treatment.patient_name,
+          phone: treatment.patient_phone
+        },
+        remainingBalance,
+        sentBy: req.user.id
+      });
+    }
+
     await repo.logAudit({
       user: req.user,
       action: 'CREATE',
@@ -902,7 +1080,11 @@ router.post(
       ipAddress: getClientIp(req)
     });
 
-    req.flash('success', `Payment recorded (${payment.receipt_number}).`);
+    req.flash(
+      'success',
+      `Payment recorded (${payment.receipt_number}).`,
+      waFlashAction(waReceipt, 'Send Receipt on WhatsApp (Free) →')
+    );
     return res.redirect(`/payments/${payment.id}/receipt`);
   })
 );

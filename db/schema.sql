@@ -72,12 +72,21 @@ CREATE TABLE IF NOT EXISTS otp_verifications (
 CREATE TABLE IF NOT EXISTS whatsapp_logs (
     id BIGSERIAL PRIMARY KEY,
     patient_id INTEGER REFERENCES patients(id) ON DELETE SET NULL,
+    appointment_id INTEGER REFERENCES appointments(id) ON DELETE SET NULL,
+    invoice_id INTEGER REFERENCES invoices(id) ON DELETE SET NULL,
+    payment_id INTEGER REFERENCES payments(id) ON DELETE SET NULL,
     phone VARCHAR(30) NOT NULL,
     template_name VARCHAR(100) NOT NULL,
     message_body TEXT,
+    template_components JSONB,
+    document_url TEXT,
+    document_filename VARCHAR(150),
     status VARCHAR(30) NOT NULL,
     provider_message_id VARCHAR(150),
     error_message TEXT,
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    last_attempt_at TIMESTAMPTZ,
+    sent_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -172,7 +181,22 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 ALTER TABLE patients ADD COLUMN IF NOT EXISTS cnic VARCHAR(20);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_verified BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE appointments ADD COLUMN IF NOT EXISTS doctor_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS token_number INTEGER;
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS turn_notified BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS turn_notified_at TIMESTAMPTZ;
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ;
 ALTER TABLE treatments ADD COLUMN IF NOT EXISTS doctor_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS reminder_2day_sent_at TIMESTAMPTZ;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS reminder_due_sent_at TIMESTAMPTZ;
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS appointment_id INTEGER REFERENCES appointments(id) ON DELETE SET NULL;
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS invoice_id INTEGER REFERENCES invoices(id) ON DELETE SET NULL;
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS payment_id INTEGER REFERENCES payments(id) ON DELETE SET NULL;
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS template_components JSONB;
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS document_url TEXT;
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS document_filename VARCHAR(150);
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS retry_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS last_attempt_at TIMESTAMPTZ;
+ALTER TABLE whatsapp_logs ADD COLUMN IF NOT EXISTS sent_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
 
 CREATE INDEX IF NOT EXISTS idx_patients_name ON patients (name);
 CREATE INDEX IF NOT EXISTS idx_patients_phone ON patients (phone);
@@ -181,12 +205,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_patients_cnic_unique ON patients (cnic) WH
 CREATE INDEX IF NOT EXISTS idx_users_role ON users (role, is_active);
 CREATE INDEX IF NOT EXISTS idx_otp_user_purpose ON otp_verifications (user_id, purpose, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_whatsapp_logs_created ON whatsapp_logs (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_whatsapp_logs_status ON whatsapp_logs (status, template_name);
 CREATE INDEX IF NOT EXISTS idx_appointments_date ON appointments (appointment_date, appointment_time);
+CREATE INDEX IF NOT EXISTS idx_appointments_token ON appointments (appointment_date, token_number);
 CREATE INDEX IF NOT EXISTS idx_appointments_patient ON appointments (patient_id);
 CREATE INDEX IF NOT EXISTS idx_appointments_doctor ON appointments (doctor_id);
 CREATE INDEX IF NOT EXISTS idx_treatments_patient ON treatments (patient_id);
 CREATE INDEX IF NOT EXISTS idx_treatments_doctor ON treatments (doctor_id);
 CREATE INDEX IF NOT EXISTS idx_invoices_patient ON invoices (patient_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_due_date ON invoices (due_date, status);
 CREATE INDEX IF NOT EXISTS idx_invoices_treatment ON invoices (treatment_id);
 CREATE INDEX IF NOT EXISTS idx_payments_treatment ON payments (treatment_id, payment_date DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs (created_at DESC);

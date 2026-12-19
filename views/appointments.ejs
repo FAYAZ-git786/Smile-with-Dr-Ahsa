@@ -34,6 +34,7 @@
       <table>
         <thead>
           <tr>
+            <th>Token</th>
             <th>Date &amp; Time</th>
             <th>Patient</th>
             <th>Doctor</th>
@@ -45,6 +46,7 @@
         <tbody>
           <% appointments.forEach(function(a) { %>
             <tr>
+              <td><span class="code">#<%= a.token_number || '-' %></span></td>
               <td><b><%= fmtDate(a.appointment_date) %></b><br><small><%= fmtTime(a.appointment_time) %></small></td>
               <td>
                 <a class="text-link" href="/patients/<%= a.patient_id %>"><%= a.patient_name %></a>
@@ -55,6 +57,15 @@
               <td><span class="pill status-<%= a.status.toLowerCase().replace(/\s+/g, '-') %>"><%= a.status %></span></td>
               <td class="right">
                 <div class="actions justify-end">
+                  <% if (a.patient_phone) { %>
+                    <% const confirmText = waHelpers.buildAppointmentConfirmationText({ appointment: a, patient: { name: a.patient_name } }); %>
+                    <% const waConfirmUrl = waHelpers.buildWhatsAppWebUrl(a.patient_phone, confirmText); %>
+                    <% if (waConfirmUrl) { %>
+                      <a class="btn btn-primary btn-small" href="<%= waConfirmUrl %>" target="_blank" rel="noopener" title="Send confirmation via WhatsApp Web (Free)">
+                        WhatsApp
+                      </a>
+                    <% } %>
+                  <% } %>
                   <form method="post" action="/appointments/<%= a.id %>/status" class="inline-form">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <select name="status" onchange="this.form.submit()" class="compact-select">
