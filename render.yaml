@@ -1,0 +1,25 @@
+databases:
+  - name: smilecare-db
+    databaseName: smilecare_db
+    user: smilecare_user
+    plan: free
+
+services:
+  - type: web
+    name: smilecare-clinic
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm run db:migrate && npm run db:seed && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PGSSL
+        value: "true"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: smilecare-db
+          property: connectionString
