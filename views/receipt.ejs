@@ -1,0 +1,36 @@
+<%- include('partials/header', { pageTitle: 'Receipt ' + payment.receipt_number + ' · SmileCare', heading: 'Payment Receipt' }) %>
+
+<div class="page-actions no-print">
+  <a class="btn btn-outline" href="/patients/<%= payment.patient_id %>">← Back to patient</a>
+  <button class="btn btn-primary" onclick="window.print()">Print receipt</button>
+</div>
+
+<section class="panel document-sheet">
+  <div class="doc-header">
+    <div>
+      <span class="eyebrow"><%= clinic.name.toUpperCase() %></span>
+      <h1>PAYMENT RECEIPT <span class="code"><%= payment.receipt_number %></span></h1>
+      <p><%= clinic.subtitle %> &middot; <%= clinic.phone %></p>
+    </div>
+    <div class="doc-meta">
+      <div><small>Payment date</small><b><%= fmtDate(payment.payment_date) %></b></div>
+      <div><small>Method</small><span class="pill"><%= payment.method %></span></div>
+    </div>
+  </div>
+
+  <div class="payment-overview" style="margin-top:18px">
+    <div><small>Patient</small><b><%= payment.patient_name %> (<%= payment.patient_code %>)</b></div>
+    <div><small>Treatment</small><b><%= payment.treatment_name %></b></div>
+    <div><small>Invoice</small><b><%= payment.invoice_number || '—' %></b></div>
+    <div><small>Amount paid</small><b class="amount"><%= money(payment.amount) %></b></div>
+  </div>
+
+  <% if (payment.reference_no || payment.note) { %>
+    <p class="muted-note">
+      <% if (payment.reference_no) { %>Reference: <b><%= payment.reference_no %></b> &middot; <% } %>
+      <% if (payment.note) { %>Note: <%= payment.note %><% } %>
+    </p>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

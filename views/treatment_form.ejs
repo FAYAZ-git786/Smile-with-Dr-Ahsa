@@ -1,0 +1,77 @@
+<%- include('partials/header', { pageTitle: (treatment ? 'Edit' : 'Add') + ' treatment · SmileCare', heading: treatment ? 'Edit treatment plan' : 'Add treatment plan' }) %>
+
+<section class="form-panel">
+  <div class="panel-head">
+    <div>
+      <h3><%= treatment ? 'Update treatment plan' : 'New treatment plan' %></h3>
+      <p>Patient: <b><%= patient.name %></b> &middot; <span class="code"><%= patient.patient_code %></span></p>
+    </div>
+  </div>
+
+  <form method="post" class="form-grid">
+    <% if (!treatment && catalog && catalog.length) { %>
+      <label class="full">Select from Services Catalog (optional auto-fill)
+        <select name="catalog_id" id="treatment-catalog">
+          <option value="">Choose a standard service or enter custom below</option>
+          <% catalog.forEach(function(s) { %>
+            <option value="<%= s.id %>" data-name="<%= s.name %>" data-fee="<%= Number(s.default_fee) %>">
+              <%= s.name %> — <%= money(s.default_fee) %>
+            </option>
+          <% }) %>
+        </select>
+      </label>
+    <% } %>
+
+    <label class="full">Treatment name *
+      <input name="treatment_name" id="treatment-name" value="<%= treatment ? treatment.treatment_name : '' %>" required placeholder="e.g. Braces (Orthodontic Plan)">
+    </label>
+
+    <label>Agreed fee (PKR) *
+      <input type="number" name="agreed_fee" id="treatment-fee" min="0" step="1" value="<%= treatment ? Number(treatment.agreed_fee) : '' %>" required placeholder="e.g. 150000">
+    </label>
+
+    <label>Discount (PKR)
+      <input type="number" name="discount" min="0" step="1" value="<%= treatment ? Number(treatment.discount) : 0 %>">
+    </label>
+
+    <label>Start date
+      <input type="date" name="start_date" value="<%= treatment ? fmtDate(treatment.start_date) : today %>">
+    </label>
+
+    <label>Status
+      <select name="status">
+        <% ['Ongoing', 'Completed', 'On Hold', 'Cancelled'].forEach(function(st) { %>
+          <option value="<%= st %>" <%= treatment && treatment.status === st ? 'selected' : '' %>><%= st %></option>
+        <% }) %>
+      </select>
+    </label>
+
+    <label class="full">Treatment notes
+      <textarea name="notes" rows="2" placeholder="Optional plan notes or installment schedule"><%= treatment ? (treatment.notes || '') : '' %></textarea>
+    </label>
+
+    <div class="form-actions">
+      <a class="btn btn-outline" href="/patients/<%= patient.id %>">Cancel</a>
+      <button class="btn btn-primary"><%= treatment ? 'Update treatment' : 'Save treatment & generate invoice' %></button>
+    </div>
+  </form>
+
+  <script>
+    (function() {
+      var sel = document.getElementById('treatment-catalog');
+      var nameInput = document.getElementById('treatment-name');
+      var feeInput = document.getElementById('treatment-fee');
+      if (sel && nameInput && feeInput) {
+        sel.addEventListener('change', function() {
+          var opt = sel.options[sel.selectedIndex];
+          var name = opt ? opt.getAttribute('data-name') : '';
+          var fee = opt ? opt.getAttribute('data-fee') : '';
+          if (name) nameInput.value = name;
+          if (fee !== null && fee !== '') feeInput.value = fee;
+        });
+      }
+    })();
+  </script>
+</section>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,66 @@
+<%- include('partials/header', { pageTitle: (patient ? 'Edit' : 'Add') + ' patient · SmileCare', heading: patient ? 'Edit patient' : 'Register new patient' }) %>
+
+<section class="form-panel">
+  <div class="panel-head">
+    <div>
+      <h3>Patient information</h3>
+      <p>Enter patient contact details, profile information, and relevant medical alerts.</p>
+    </div>
+  </div>
+
+  <form method="post" class="form-grid">
+    <% if (!patient) { %>
+      <label>Patient ID *
+        <input name="patient_code" value="<%= suggestedCode || '' %>" placeholder="e.g. P-001" required>
+      </label>
+    <% } else { %>
+      <label>Patient ID
+        <input value="<%= patient.patient_code %>" disabled>
+      </label>
+    <% } %>
+
+    <label>Full name *
+      <input name="name" value="<%= patient ? patient.name : '' %>" required placeholder="Patient full name">
+    </label>
+
+    <label>Phone number
+      <input name="phone" value="<%= patient ? (patient.phone || '') : '' %>" placeholder="e.g. 0300-1234567">
+    </label>
+
+    <label>Email address
+      <input type="email" name="email" value="<%= patient ? (patient.email || '') : '' %>" placeholder="Optional">
+    </label>
+
+    <label>Gender
+      <select name="gender">
+        <option value="">Select gender</option>
+        <% ['Female', 'Male', 'Other'].forEach(function(g) { %>
+          <option value="<%= g %>" <%= patient && patient.gender === g ? 'selected' : '' %>><%= g %></option>
+        <% }) %>
+      </select>
+    </label>
+
+    <label>Date of birth
+      <input type="date" name="date_of_birth" value="<%= patient && patient.date_of_birth ? fmtDate(patient.date_of_birth) : '' %>">
+    </label>
+
+    <label class="full">Address
+      <input name="address" value="<%= patient ? (patient.address || '') : '' %>" placeholder="Residential address (optional)">
+    </label>
+
+    <label class="full">Medical alerts / Allergies
+      <input name="medical_alerts" value="<%= patient ? (patient.medical_alerts || '') : '' %>" placeholder="e.g. Penicillin allergy, diabetes, hypertension (optional)">
+    </label>
+
+    <label class="full">Clinic notes
+      <textarea name="notes" rows="3" placeholder="Additional administrative or visit notes"><%= patient ? (patient.notes || '') : '' %></textarea>
+    </label>
+
+    <div class="form-actions">
+      <a class="btn btn-outline" href="<%= patient ? '/patients/' + patient.id : '/patients' %>">Cancel</a>
+      <button class="btn btn-primary">Save patient</button>
+    </div>
+  </form>
+</section>
+
+<%- include('partials/footer') %>

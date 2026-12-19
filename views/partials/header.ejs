@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= typeof pageTitle !== 'undefined' ? pageTitle : 'SmileCare' %></title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<aside class="sidebar no-print">
+  <div class="brand">
+    <span class="brand-mark">✦</span>
+    <div>SmileCare<small>CLINIC MANAGEMENT</small></div>
+  </div>
+  <div class="nav-label">CLINIC PORTAL</div>
+  <a href="/" class="<%= activeNav === 'dashboard' ? 'active' : '' %>">▦ &nbsp; Dashboard</a>
+  <a href="/patients" class="<%= activeNav === 'patients' ? 'active' : '' %>">♙ &nbsp; Patients</a>
+  <a href="/appointments" class="<%= activeNav === 'appointments' ? 'active' : '' %>">◷ &nbsp; Appointments</a>
+  <a href="/catalog" class="<%= activeNav === 'catalog' ? 'active' : '' %>">✚ &nbsp; Services Catalog</a>
+  <a href="/invoices" class="<%= activeNav === 'invoices' ? 'active' : '' %>">▤ &nbsp; Invoices</a>
+  <a href="/payments" class="<%= activeNav === 'payments' ? 'active' : '' %>">₨ &nbsp; Payments</a>
+
+  <div class="sidebar-note">
+    <b><%= clinic.name %></b>
+    <p><%= clinic.subtitle %></p>
+  </div>
+</aside>
+
+<main class="main">
+  <header class="topbar no-print">
+    <div>
+      <span class="eyebrow"><%= clinic.name.toUpperCase() %></span>
+      <h2><%= typeof heading !== 'undefined' ? heading : 'Clinic Overview' %></h2>
+    </div>
+    <div class="user-chip">
+      <span class="avatar">DA</span>
+      <span>Dr. Asha Clinic<small>Reception &amp; Billing</small></span>
+    </div>
+  </header>
+
+  <% if (flashMessages && flashMessages.length) { %>
+    <% flashMessages.forEach(function(item) { %>
+      <div class="flash <%= item.category %> no-print"><%= item.message %></div>
+    <% }) %>
+  <% } %>

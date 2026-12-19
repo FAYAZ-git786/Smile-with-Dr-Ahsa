@@ -1,0 +1,56 @@
+<%- include('partials/header', { pageTitle: 'Services Catalog · SmileCare', heading: 'Treatment & Services Catalog' }) %>
+
+<div class="page-actions">
+  <div></div>
+  <a class="btn btn-primary" href="/catalog/add">＋ Add service</a>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Clinic treatment catalog</h3>
+      <p>Standard dental &amp; skin procedures with default fees and session durations</p>
+    </div>
+  </div>
+  <% if (services && services.length) { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Service name</th>
+            <th>Category</th>
+            <th>Duration</th>
+            <th class="right">Default fee</th>
+            <th>Status</th>
+            <th class="right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% services.forEach(function(s) { %>
+            <tr>
+              <td><span class="code"><%= s.code %></span></td>
+              <td><b><%= s.name %></b><% if (s.description) { %><br><small><%= s.description %></small><% } %></td>
+              <td><span class="pill"><%= s.category %></span></td>
+              <td><%= s.duration_minutes %> min</td>
+              <td class="right amount"><%= money(s.default_fee) %></td>
+              <td><span class="pill <%= s.is_active ? 'status-completed' : 'status-cancelled' %>"><%= s.is_active ? 'Active' : 'Inactive' %></span></td>
+              <td class="right">
+                <div class="actions justify-end">
+                  <a class="btn btn-outline btn-small" href="/catalog/<%= s.id %>/edit">Edit</a>
+                  <form method="post" action="/catalog/<%= s.id %>/delete" onsubmit="return confirm('Remove this service from catalog?')">
+                    <button class="btn btn-danger btn-small">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <div class="empty">No services in catalog yet. Add your clinic services or run <code>npm run db:seed</code>.</div>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

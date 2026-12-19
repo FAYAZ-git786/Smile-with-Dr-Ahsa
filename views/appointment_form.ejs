@@ -1,0 +1,89 @@
+<%- include('partials/header', { pageTitle: 'Book appointment · SmileCare', heading: 'Book appointment' }) %>
+
+<section class="form-panel">
+  <div class="panel-head">
+    <div>
+      <h3>Schedule patient visit</h3>
+      <p>Select a registered patient, service, date, and appointment slot.</p>
+    </div>
+  </div>
+
+  <% if (!patients || !patients.length) { %>
+    <div class="empty">
+      Register a patient before booking an appointment.
+      <div style="margin-top:12px"><a class="btn btn-primary" href="/patients/add">＋ Register patient</a></div>
+    </div>
+  <% } else { %>
+    <form method="post" class="form-grid">
+      <label>Patient *
+        <select name="patient_id" required>
+          <option value="">Choose patient</option>
+          <% patients.forEach(function(p) { %>
+            <option value="<%= p.id %>" <%= String(selectedPatientId) === String(p.id) ? 'selected' : '' %>>
+              <%= p.patient_code %> — <%= p.name %>
+            </option>
+          <% }) %>
+        </select>
+      </label>
+
+      <label>Clinic service (optional)
+        <select name="catalog_id" id="appt-catalog">
+          <option value="">Custom visit / consultation</option>
+          <% catalog.forEach(function(s) { %>
+            <option value="<%= s.id %>" data-name="<%= s.name %>"><%= s.name %> (<%= money(s.default_fee) %>)</option>
+          <% }) %>
+        </select>
+      </label>
+
+      <label>Appointment date *
+        <input type="date" name="appointment_date" value="<%= today %>" required>
+      </label>
+
+      <label>Appointment time *
+        <input type="time" name="appointment_time" value="11:00" required>
+      </label>
+
+      <label>Doctor / Specialist
+        <input name="doctor_name" value="Dr. Asha" required>
+      </label>
+
+      <label>Status
+        <select name="status">
+          <option value="Scheduled">Scheduled</option>
+          <option value="Confirmed">Confirmed</option>
+        </select>
+      </label>
+
+      <label class="full">Visit reason *
+        <input name="reason" id="appt-reason" required placeholder="e.g. Braces adjustment, Dental consultation, Hydra Treatment">
+      </label>
+
+      <label class="full">Notes
+        <textarea name="notes" rows="2" placeholder="Optional scheduling note"></textarea>
+      </label>
+
+      <div class="form-actions">
+        <a class="btn btn-outline" href="/appointments">Cancel</a>
+        <button class="btn btn-primary">Save appointment</button>
+      </div>
+    </form>
+
+    <script>
+      (function() {
+        var cat = document.getElementById('appt-catalog');
+        var reason = document.getElementById('appt-reason');
+        if (cat && reason) {
+          cat.addEventListener('change', function() {
+            var opt = cat.options[cat.selectedIndex];
+            var name = opt ? opt.getAttribute('data-name') : '';
+            if (name && !reason.value.trim()) {
+              reason.value = name;
+            }
+          });
+        }
+      })();
+    </script>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

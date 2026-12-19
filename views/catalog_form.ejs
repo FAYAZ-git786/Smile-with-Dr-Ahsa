@@ -1,0 +1,52 @@
+<%- include('partials/header', { pageTitle: (service ? 'Edit' : 'Add') + ' service · SmileCare', heading: service ? 'Edit catalog service' : 'Add catalog service' }) %>
+
+<section class="form-panel">
+  <div class="panel-head">
+    <div>
+      <h3>Service details</h3>
+      <p>Configure standard procedure pricing and duration for quick treatment billing.</p>
+    </div>
+  </div>
+
+  <form method="post" class="form-grid">
+    <label>Service code *
+      <input name="code" value="<%= service ? service.code : '' %>" placeholder="e.g. SRV-DEN-006" required>
+    </label>
+
+    <label>Service name *
+      <input name="name" value="<%= service ? service.name : '' %>" placeholder="e.g. Dental Implant" required>
+    </label>
+
+    <label>Category
+      <select name="category">
+        <% ['Dental', 'Skin', 'Consultation', 'Other'].forEach(function(cat) { %>
+          <option value="<%= cat %>" <%= service && service.category === cat ? 'selected' : '' %>><%= cat %></option>
+        <% }) %>
+      </select>
+    </label>
+
+    <label>Default fee (PKR) *
+      <input type="number" name="default_fee" min="0" step="1" value="<%= service ? Number(service.default_fee) : '' %>" required placeholder="e.g. 25000">
+    </label>
+
+    <label>Duration (minutes)
+      <input type="number" name="duration_minutes" min="5" step="5" value="<%= service ? service.duration_minutes : 30 %>">
+    </label>
+
+    <label class="checkbox-label">
+      <span>Active in booking &amp; billing lists</span>
+      <input type="checkbox" name="is_active" <%= !service || service.is_active ? 'checked' : '' %>>
+    </label>
+
+    <label class="full">Description
+      <textarea name="description" rows="2" placeholder="Optional clinical description"><%= service ? (service.description || '') : '' %></textarea>
+    </label>
+
+    <div class="form-actions">
+      <a class="btn btn-outline" href="/catalog">Cancel</a>
+      <button class="btn btn-primary">Save service</button>
+    </div>
+  </form>
+</section>
+
+<%- include('partials/footer') %>

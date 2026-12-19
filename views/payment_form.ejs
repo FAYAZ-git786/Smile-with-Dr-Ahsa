@@ -1,0 +1,88 @@
+<%- include('partials/header', { pageTitle: 'Record payment · SmileCare', heading: 'Record payment' }) %>
+
+<section class="form-panel">
+  <div class="panel-head">
+    <div>
+      <h3><%= treatment.treatment_name %></h3>
+      <p><%= treatment.patient_name %> &middot; <span class="code"><%= treatment.patient_code %></span></p>
+    </div>
+  </div>
+
+  <div class="payment-overview">
+    <div><small>Net fee</small><b><%= money(treatment.net_fee) %></b></div>
+    <div><small>Received so far</small><b class="amount"><%= money(treatment.paid) %></b></div>
+    <div><small>Remaining balance</small><b class="amount-amber"><%= money(treatment.balance) %></b></div>
+  </div>
+
+  <form method="post" class="form-grid">
+    <label>Payment amount (PKR) *
+      <input type="number" name="amount" min="1" step="1" required placeholder="e.g. 5000" value="<%= treatment.balance > 0 ? Math.round(treatment.balance) : '' %>">
+    </label>
+
+    <label>Payment date
+      <input type="date" name="payment_date" value="<%= today %>">
+    </label>
+
+    <label>Payment method
+      <select name="method">
+        <option value="Cash">Cash</option>
+        <option value="Bank Transfer">Bank Transfer</option>
+        <option value="Card">Card</option>
+        <option value="JazzCash / EasyPaisa">JazzCash / EasyPaisa</option>
+        <option value="Other">Other</option>
+      </select>
+    </label>
+
+    <label>Transaction / Reference #
+      <input name="reference_no" placeholder="Optional bank/POS reference">
+    </label>
+
+    <label class="full">Note
+      <textarea name="note" rows="2" placeholder="Optional installment note"></textarea>
+    </label>
+
+    <div class="form-actions">
+      <a class="btn btn-outline" href="/patients/<%= treatment.patient_id %>">Cancel</a>
+      <button class="btn btn-primary">Save payment &amp; issue receipt</button>
+    </div>
+  </form>
+</section>
+
+<% if (history && history.length) { %>
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Previous installments for this treatment</h3>
+        <p><%= history.length %> recorded payment(s)</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Receipt #</th><th>Date</th><th>Method</th><th>Note</th><th class="right">Amount</th><th class="right">Action</th></tr>
+        </thead>
+        <tbody>
+          <% history.forEach(function(h) { %>
+            <tr>
+              <td><span class="code"><%= h.receipt_number %></span></td>
+              <td><%= fmtDate(h.payment_date) %></td>
+              <td><span class="pill"><%= h.method %></span></td>
+              <td><%= h.note || '—' %></td>
+              <td class="right amount"><%= money(h.amount) %></td>
+              <td class="right">
+                <div class="actions justify-end">
+                  <a class="text-link" href="/payments/<%= h.id %>/receipt">Receipt</a>
+                  <form method="post" action="/payments/<%= h.id %>/delete" onsubmit="return confirm('Delete this payment receipt?')">
+                    <button class="btn btn-danger btn-small">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<% } %>
+
+<%- include('partials/footer') %>

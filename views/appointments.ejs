@@ -1,0 +1,76 @@
+<%- include('partials/header', { pageTitle: 'Appointments · SmileCare', heading: 'Appointments' }) %>
+
+<div class="page-actions">
+  <form class="search filter-bar" method="get" action="/appointments">
+    <input name="q" value="<%= filters.q %>" placeholder="Search patient, ID, doctor, or reason">
+    <input type="date" name="date" value="<%= filters.date %>">
+    <select name="status">
+      <option value="">All statuses</option>
+      <% ['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'No Show'].forEach(function(st) { %>
+        <option value="<%= st %>" <%= filters.status === st ? 'selected' : '' %>><%= st %></option>
+      <% }) %>
+    </select>
+    <button class="btn btn-outline">Filter</button>
+    <% if (filters.q || filters.date || filters.status) { %>
+      <a class="btn btn-outline" href="/appointments">Reset</a>
+    <% } %>
+  </form>
+  <a class="btn btn-primary" href="/appointments/add">＋ Book appointment</a>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Appointment schedule</h3>
+      <p><%= appointments.length %> appointment(s) found</p>
+    </div>
+  </div>
+  <% if (appointments && appointments.length) { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date &amp; Time</th>
+            <th>Patient</th>
+            <th>Doctor</th>
+            <th>Visit reason</th>
+            <th>Status</th>
+            <th class="right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% appointments.forEach(function(a) { %>
+            <tr>
+              <td><b><%= fmtDate(a.appointment_date) %></b><br><small><%= fmtTime(a.appointment_time) %></small></td>
+              <td>
+                <a class="text-link" href="/patients/<%= a.patient_id %>"><%= a.patient_name %></a>
+                <span class="code"><%= a.patient_code %></span>
+              </td>
+              <td><%= a.doctor_name %></td>
+              <td><%= a.reason %><% if (a.service_name) { %><br><small><%= a.service_name %></small><% } %></td>
+              <td><span class="pill status-<%= a.status.toLowerCase().replace(/\s+/g, '-') %>"><%= a.status %></span></td>
+              <td class="right">
+                <div class="actions justify-end">
+                  <form method="post" action="/appointments/<%= a.id %>/status" class="inline-form">
+                    <select name="status" onchange="this.form.submit()" class="compact-select">
+                      <% ['Scheduled','Confirmed','Completed','Cancelled','No Show'].forEach(function(st) { %>
+                        <option value="<%= st %>" <%= a.status === st ? 'selected' : '' %>><%= st %></option>
+                      <% }) %>
+                    </select>
+                  </form>
+                  <form method="post" action="/appointments/<%= a.id %>/delete" onsubmit="return confirm('Delete this appointment?')">
+                    <button class="btn btn-danger btn-small">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <div class="empty">No appointments match the current filter. <a class="text-link" href="/appointments/add">Book an appointment →</a></div>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

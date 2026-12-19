@@ -1,0 +1,27 @@
+{
+  "name": "smilecare-clinic-system",
+  "version": "1.0.0",
+  "description": "SmileCare — Patient Record, Appointment, Treatment & Billing Management System for Smile With Dr. Asha Dental & Skin Clinic",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db:migrate": "node db/migrate.js",
+    "db:seed": "node db/seed.js",
+    "check": "node scripts/smoke-check.js"
+  },
+  "keywords": [
+    "clinic-management",
+    "dental",
+    "express",
+    "postgresql"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.21.1",
+    "helmet": "^8.0.0",
+    "pg": "^8.13.1"
+  }
+}

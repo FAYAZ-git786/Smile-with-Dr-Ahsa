@@ -1,0 +1,56 @@
+<%- include('partials/header', { pageTitle: 'Patients · SmileCare', heading: 'Patients' }) %>
+
+<div class="page-actions">
+  <form class="search" method="get" action="/patients">
+    <input name="q" value="<%= q %>" placeholder="Search by patient name, ID, phone, or email">
+    <button class="btn btn-outline">Search</button>
+    <% if (q) { %><a class="btn btn-outline" href="/patients">Clear</a><% } %>
+  </form>
+  <a class="btn btn-primary" href="/patients/add">＋ Add patient</a>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Patient directory</h3>
+      <p><%= patients.length %> patient record(s)</p>
+    </div>
+  </div>
+  <% if (patients && patients.length) { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Patient ID</th>
+            <th>Patient name</th>
+            <th>Contact</th>
+            <th>Treatments</th>
+            <th>Upcoming visits</th>
+            <th class="right">Balance due</th>
+            <th class="right">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% patients.forEach(function(p) { %>
+            <tr>
+              <td><span class="code"><%= p.patient_code %></span></td>
+              <td>
+                <b><%= p.name %></b>
+                <% if (p.medical_alerts) { %><span class="pill pill-warn" title="<%= p.medical_alerts %>">Alert</span><% } %>
+              </td>
+              <td><%= p.phone || p.email || '—' %></td>
+              <td><%= p.treatment_count %></td>
+              <td><%= p.upcoming_appointments %></td>
+              <td class="right <%= Number(p.outstanding_balance) > 0 ? 'amount-amber' : 'amount' %>"><%= money(p.outstanding_balance) %></td>
+              <td class="right"><a class="text-link" href="/patients/<%= p.id %>">Open record →</a></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <div class="empty">No patients found. Register a patient to begin.</div>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

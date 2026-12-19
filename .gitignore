@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.local
+instance/
+*.db
+*.sqlite
+*.log
+venv/
+__pycache__/
+.DS_Store
+Thumbs.db

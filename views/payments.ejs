@@ -1,0 +1,65 @@
+<%- include('partials/header', { pageTitle: 'Payments · SmileCare', heading: 'Payment history' }) %>
+
+<div class="page-actions">
+  <form class="search filter-bar" method="get" action="/payments">
+    <input name="q" value="<%= filters.q %>" placeholder="Search receipt #, patient name, ID, or treatment">
+    <select name="method">
+      <option value="">All methods</option>
+      <% ['Cash', 'Bank Transfer', 'Card', 'JazzCash / EasyPaisa', 'Other'].forEach(function(m) { %>
+        <option value="<%= m %>" <%= filters.method === m ? 'selected' : '' %>><%= m %></option>
+      <% }) %>
+    </select>
+    <button class="btn btn-outline">Filter</button>
+    <% if (filters.q || filters.method) { %>
+      <a class="btn btn-outline" href="/payments">Reset</a>
+    <% } %>
+  </form>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>All payments &amp; receipts</h3>
+      <p><%= payments.length %> payment record(s)</p>
+    </div>
+  </div>
+  <% if (payments && payments.length) { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Receipt #</th>
+            <th>Date</th>
+            <th>Patient</th>
+            <th>Treatment</th>
+            <th>Invoice #</th>
+            <th>Method</th>
+            <th class="right">Amount</th>
+            <th class="right">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% payments.forEach(function(p) { %>
+            <tr>
+              <td><span class="code"><%= p.receipt_number %></span></td>
+              <td><%= fmtDate(p.payment_date) %></td>
+              <td>
+                <a class="text-link" href="/patients/<%= p.patient_id %>"><%= p.patient_name %></a>
+                <span class="code"><%= p.patient_code %></span>
+              </td>
+              <td><%= p.treatment_name %></td>
+              <td><%= p.invoice_number || '—' %></td>
+              <td><span class="pill"><%= p.method %></span></td>
+              <td class="right amount"><%= money(p.amount) %></td>
+              <td class="right"><a class="text-link" href="/payments/<%= p.id %>/receipt">Receipt →</a></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <div class="empty">No payments have been recorded yet.</div>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

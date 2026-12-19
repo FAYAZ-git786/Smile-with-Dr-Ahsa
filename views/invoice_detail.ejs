@@ -1,0 +1,89 @@
+<%- include('partials/header', { pageTitle: invoice.invoice_number + ' · SmileCare', heading: 'Invoice ' + invoice.invoice_number }) %>
+
+<div class="page-actions no-print">
+  <a class="btn btn-outline" href="/invoices">← Back to invoices</a>
+  <div class="actions">
+    <% if (invoice.treatment_id && Number(invoice.balance_due) > 0) { %>
+      <a class="btn btn-primary" href="/payments/add/<%= invoice.treatment_id %>">＋ Record payment</a>
+    <% } %>
+    <button class="btn btn-outline" onclick="window.print()">Print invoice</button>
+  </div>
+</div>
+
+<section class="panel document-sheet">
+  <div class="doc-header">
+    <div>
+      <span class="eyebrow"><%= clinic.name.toUpperCase() %></span>
+      <h1>INVOICE <span class="code"><%= invoice.invoice_number %></span></h1>
+      <p><%= clinic.subtitle %> &middot; <%= clinic.phone %></p>
+    </div>
+    <div class="doc-meta">
+      <div><small>Issue date</small><b><%= fmtDate(invoice.issue_date) %></b></div>
+      <div><small>Status</small><span class="pill status-<%= invoice.status.toLowerCase() %>"><%= invoice.status %></span></div>
+    </div>
+  </div>
+
+  <div class="doc-party">
+    <div>
+      <small>Billed to</small>
+      <h3><%= invoice.patient_name %></h3>
+      <p>Patient ID: <span class="code"><%= invoice.patient_code %></span></p>
+      <p><%= invoice.patient_phone || '' %> <% if (invoice.patient_email) { %>&middot; <%= invoice.patient_email %><% } %></p>
+      <% if (invoice.patient_address) { %><p><%= invoice.patient_address %></p><% } %>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Treatment / Service</th>
+          <th class="right">Agreed fee</th>
+          <th class="right">Discount</th>
+          <th class="right">Net total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b><%= invoice.treatment_name || 'Clinic Treatment Plan' %></b></td>
+          <td class="right"><%= money(invoice.subtotal) %></td>
+          <td class="right"><%= money(invoice.discount) %></td>
+          <td class="right"><b><%= money(invoice.total_amount) %></b></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="payment-overview" style="margin-top:20px">
+    <div><small>Net invoice total</small><b><%= money(invoice.total_amount) %></b></div>
+    <div><small>Total paid</small><b class="amount"><%= money(invoice.paid_amount) %></b></div>
+    <div><small>Remaining balance</small><b class="amount-amber"><%= money(invoice.balance_due) %></b></div>
+  </div>
+
+  <h4 style="margin:22px 0 10px">Installment payments applied</h4>
+  <% if (invoice.payments && invoice.payments.length) { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Receipt #</th><th>Date</th><th>Method</th><th>Reference</th><th class="right">Amount</th><th class="right no-print">Receipt</th></tr>
+        </thead>
+        <tbody>
+          <% invoice.payments.forEach(function(p) { %>
+            <tr>
+              <td><span class="code"><%= p.receipt_number %></span></td>
+              <td><%= fmtDate(p.payment_date) %></td>
+              <td><%= p.method %></td>
+              <td><%= p.reference_no || '—' %></td>
+              <td class="right amount"><%= money(p.amount) %></td>
+              <td class="right no-print"><a class="text-link" href="/payments/<%= p.id %>/receipt">Open →</a></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <p class="muted-note">No payments applied to this invoice yet.</p>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>
