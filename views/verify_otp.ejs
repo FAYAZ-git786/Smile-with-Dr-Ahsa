@@ -52,6 +52,9 @@
 
     <div class="auth-footer">
       <a class="text-link" href="/register">← Change number / re-register</a>
+      <% if (clinic.whatsappUrl) { %>
+        <a class="text-link" href="<%= clinic.whatsappUrl %>" target="_blank" rel="noopener">Help via WhatsApp</a>
+      <% } %>
       <a class="text-link" href="/login">Sign In →</a>
     </div>
   </div>

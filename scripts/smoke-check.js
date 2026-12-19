@@ -78,7 +78,13 @@ async function verifyTemplates() {
   const files = fs.readdirSync(viewsDir).filter((f) => f.endsWith('.ejs'));
 
   const mockLocals = {
-    clinic: { name: 'Smile With Dr. Asha Dental & Skin Clinic', subtitle: 'Clifton, Karachi', phone: '+92-300-0000000' },
+    clinic: {
+      name: 'Smile With Dr. Asha Dental & Skin Clinic',
+      subtitle: 'Clifton, Karachi',
+      phone: '+92-337-2428388',
+      telHref: 'tel:+923372428388',
+      whatsappUrl: 'https://wa.me/923372428388?text=Hello'
+    },
     currentUser: { id: 1, username: 'admin', full_name: 'Clinic Admin', role: 'Admin', must_change_password: false, patient_id: 1 },
     csrfToken: 'test-csrf-token',
     whatsappMode: getWhatsAppMode(),

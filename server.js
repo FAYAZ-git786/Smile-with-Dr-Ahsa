@@ -85,10 +85,20 @@ function createApp({ useMemorySession = false } = {}) {
 
   // Template locals & clinic branding (available to all middlewares & error views)
   app.use((req, res, next) => {
+    const rawClinicPhone = process.env.CLINIC_PHONE || '+92-337-2428388';
+    const rawClinicWhatsapp = process.env.CLINIC_WHATSAPP || rawClinicPhone;
+    const clinicDigits = String(rawClinicWhatsapp).replace(/[^\d]/g, '').replace(/^0/, '92');
+    const clinicTel = clinicDigits ? `+${clinicDigits}` : rawClinicPhone;
+
     res.locals.clinic = {
       name: process.env.CLINIC_NAME || 'Smile With Dr. Asha Dental & Skin Clinic',
       subtitle: process.env.CLINIC_SUBTITLE || 'Clifton Centre, Office #4, Block 5, Clifton, Karachi',
-      phone: process.env.CLINIC_PHONE || '+92-300-0000000'
+      phone: rawClinicPhone,
+      telHref: `tel:${clinicTel}`,
+      whatsappUrl: buildWhatsAppWebUrl(
+        clinicDigits,
+        'Assalam-o-Alaikum, I would like to inquire about Smile With Dr. Asha Dental & Skin Clinic.'
+      )
     };
     res.locals.money = formatMoney;
     res.locals.fmtDate = formatDateInput;

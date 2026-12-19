@@ -10,9 +10,25 @@
     <div class="actions">
       <a class="btn btn-white" href="/portal/book">＋ Book Appointment</a>
       <a class="btn btn-outline-light" href="/portal/profile">My Profile</a>
+      <% if (clinic.whatsappUrl) { %>
+        <a class="btn btn-outline-light" href="<%= clinic.whatsappUrl %>" target="_blank" rel="noopener">WhatsApp Reception</a>
+      <% } %>
     </div>
   <% } %>
 </div>
+
+<section class="panel" style="padding:16px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+  <div>
+    <b>Need help from clinic reception?</b>
+    <span style="color:var(--muted);font-size:12px;margin-left:6px"><%= clinic.subtitle %> &middot; <%= clinic.phone %></span>
+  </div>
+  <div class="actions">
+    <% if (clinic.whatsappUrl) { %>
+      <a class="btn btn-primary btn-small" href="<%= clinic.whatsappUrl %>" target="_blank" rel="noopener">Chat on WhatsApp (Free)</a>
+    <% } %>
+    <a class="btn btn-outline btn-small" href="<%= clinic.telHref %>">Call Reception</a>
+  </div>
+</section>
 
 <% if (!patient) { %>
   <section class="panel">
