@@ -12,13 +12,37 @@
     <span class="brand-mark">✦</span>
     <div>SmileCare<small>CLINIC MANAGEMENT</small></div>
   </div>
-  <div class="nav-label">CLINIC PORTAL</div>
-  <a href="/" class="<%= activeNav === 'dashboard' ? 'active' : '' %>">▦ &nbsp; Dashboard</a>
-  <a href="/patients" class="<%= activeNav === 'patients' ? 'active' : '' %>">♙ &nbsp; Patients</a>
-  <a href="/appointments" class="<%= activeNav === 'appointments' ? 'active' : '' %>">◷ &nbsp; Appointments</a>
-  <a href="/catalog" class="<%= activeNav === 'catalog' ? 'active' : '' %>">✚ &nbsp; Services Catalog</a>
-  <a href="/invoices" class="<%= activeNav === 'invoices' ? 'active' : '' %>">▤ &nbsp; Invoices</a>
-  <a href="/payments" class="<%= activeNav === 'payments' ? 'active' : '' %>">₨ &nbsp; Payments</a>
+
+  <% if (currentUser) { %>
+    <div class="nav-label">
+      <%= currentUser.role === 'Patient' ? 'PATIENT PORTAL' : 'CLINIC PORTAL' %>
+    </div>
+
+    <% if (currentUser.role === 'Patient') { %>
+      <a href="/portal" class="<%= activeNav === 'portal' ? 'active' : '' %>">▦ &nbsp; My Portal</a>
+      <a href="/portal/book" class="<%= activeNav === 'portal_book' ? 'active' : '' %>">◷ &nbsp; Book Appointment</a>
+      <a href="/portal/profile" class="<%= activeNav === 'portal_profile' ? 'active' : '' %>">♙ &nbsp; My Profile</a>
+    <% } else { %>
+      <a href="/" class="<%= activeNav === 'dashboard' ? 'active' : '' %>">▦ &nbsp; Dashboard</a>
+      <a href="/patients" class="<%= activeNav === 'patients' ? 'active' : '' %>">♙ &nbsp; Patients</a>
+      <a href="/appointments" class="<%= activeNav === 'appointments' ? 'active' : '' %>">◷ &nbsp; Appointments</a>
+      <a href="/catalog" class="<%= activeNav === 'catalog' ? 'active' : '' %>">✚ &nbsp; Services Catalog</a>
+
+      <% if (['Admin', 'Receptionist'].includes(currentUser.role)) { %>
+        <a href="/invoices" class="<%= activeNav === 'invoices' ? 'active' : '' %>">▤ &nbsp; Invoices</a>
+        <a href="/payments" class="<%= activeNav === 'payments' ? 'active' : '' %>">₨ &nbsp; Payments</a>
+      <% } %>
+
+      <% if (currentUser.role === 'Admin') { %>
+        <div class="nav-label" style="margin-top:18px">ADMINISTRATION</div>
+        <a href="/admin/users" class="<%= activeNav === 'admin_users' ? 'active' : '' %>">⚙ &nbsp; Users &amp; Staff</a>
+        <a href="/admin/audit-logs" class="<%= activeNav === 'audit_logs' ? 'active' : '' %>">☰ &nbsp; Audit Logs</a>
+      <% } %>
+    <% } %>
+
+    <div class="nav-label" style="margin-top:18px">ACCOUNT</div>
+    <a href="/account/password" class="<%= activeNav === 'account' ? 'active' : '' %>">🔒 &nbsp; Password</a>
+  <% } %>
 
   <div class="sidebar-note">
     <b><%= clinic.name %></b>
@@ -32,10 +56,21 @@
       <span class="eyebrow"><%= clinic.name.toUpperCase() %></span>
       <h2><%= typeof heading !== 'undefined' ? heading : 'Clinic Overview' %></h2>
     </div>
-    <div class="user-chip">
-      <span class="avatar">DA</span>
-      <span>Dr. Asha Clinic<small>Reception &amp; Billing</small></span>
-    </div>
+    <% if (currentUser) { %>
+      <div class="topbar-right">
+        <div class="user-chip">
+          <span class="avatar"><%= currentUser.full_name.slice(0, 2).toUpperCase() %></span>
+          <span>
+            <%= currentUser.full_name %>
+            <small><%= currentUser.role %></small>
+          </span>
+        </div>
+        <form method="post" action="/logout" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-outline btn-small">Sign out</button>
+        </form>
+      </div>
+    <% } %>
   </header>
 
   <% if (flashMessages && flashMessages.length) { %>

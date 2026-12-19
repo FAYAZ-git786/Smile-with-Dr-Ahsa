@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= pageTitle %></title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <span class="brand-mark">✦</span>
+      <div>
+        <strong>SmileCare</strong>
+        <small><%= clinic.name %></small>
+      </div>
+    </div>
+
+    <h1>Verify WhatsApp Mobile</h1>
+    <p class="auth-subtitle">
+      Enter the 6-digit verification code sent to <b><%= fmtPhone(pendingUser.phone) %></b>.
+      Code expires in 5 minutes.
+    </p>
+
+    <% if (flashMessages && flashMessages.length) { %>
+      <% flashMessages.forEach(function(item) { %>
+        <div class="flash <%= item.category %>"><%= item.message %></div>
+      <% }) %>
+    <% } %>
+
+    <form method="post" action="/verify-otp" class="auth-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+      <label>6-Digit OTP Code *
+        <input name="otp_code" inputmode="numeric" pattern="\d{6}" maxlength="6" required placeholder="e.g. 482910" autocomplete="one-time-code">
+      </label>
+
+      <button type="submit" class="btn btn-primary" style="width:100%">Verify &amp; Activate Account</button>
+    </form>
+
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <small style="color:var(--muted)">
+        Remaining resends: <b><%= remainingResends %></b> of 3
+      </small>
+      <form method="post" action="/verify-otp/resend" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-outline btn-small" <%= remainingResends <= 0 ? 'disabled' : '' %>>
+          Resend OTP
+        </button>
+      </form>
+    </div>
+
+    <div class="auth-footer">
+      <a class="text-link" href="/register">← Change number / re-register</a>
+      <a class="text-link" href="/login">Sign In →</a>
+    </div>
+  </div>
+</body>
+</html>

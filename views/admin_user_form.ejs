@@ -1,0 +1,95 @@
+<%- include('partials/header', { pageTitle: (userRecord ? 'Edit' : 'Create') + ' User · SmileCare', heading: userRecord ? 'Edit user account' : 'Create staff user' }) %>
+
+<section class="form-panel">
+  <div class="panel-head">
+    <div>
+      <h3><%= userRecord ? 'Update user profile & role' : 'New staff account' %></h3>
+      <p>Manage clinic user roles, contact details, and account status.</p>
+    </div>
+  </div>
+
+  <form method="post" action="<%= userRecord ? '/admin/users/' + userRecord.id + '/edit' : '/admin/users/add' %>" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+    <% if (!userRecord) { %>
+      <label>Username *
+        <input name="username" required placeholder="e.g. dr.asha or reception1">
+      </label>
+    <% } else { %>
+      <label>Username
+        <input value="<%= userRecord.username %>" disabled>
+      </label>
+    <% } %>
+
+    <label>Full name *
+      <input name="full_name" value="<%= userRecord ? userRecord.full_name : '' %>" required placeholder="e.g. Dr. Asha">
+    </label>
+
+    <label>Role *
+      <select name="role" required>
+        <% allowedRoles.forEach(function(r) { %>
+          <option value="<%= r %>" <%= userRecord && userRecord.role === r ? 'selected' : '' %>><%= r %></option>
+        <% }) %>
+      </select>
+    </label>
+
+    <label>Mobile number (Pakistani: 03xx-xxxxxxx or +92)
+      <input name="phone" value="<%= userRecord && userRecord.phone ? fmtPhone(userRecord.phone) : '' %>" placeholder="e.g. 0300-1234567">
+    </label>
+
+    <label>Email address
+      <input type="email" name="email" value="<%= userRecord ? (userRecord.email || '') : '' %>" placeholder="Optional">
+    </label>
+
+    <% if (!userRecord) { %>
+      <label>Initial password (min 8 chars) *
+        <input type="password" name="password" minlength="8" required placeholder="Temporary or initial password">
+      </label>
+    <% } else { %>
+      <label class="checkbox-label">
+        <span>Account active (can sign in)</span>
+        <input type="checkbox" name="is_active" <%= userRecord.is_active ? 'checked' : '' %>>
+      </label>
+    <% } %>
+
+    <label class="checkbox-label full">
+      <span>Require password change on next login</span>
+      <input type="checkbox" name="must_change_password" <%= (!userRecord || userRecord.must_change_password) ? 'checked' : '' %>>
+    </label>
+
+    <div class="form-actions">
+      <a class="btn btn-outline" href="/admin/users">Cancel</a>
+      <button type="submit" class="btn btn-primary"><%= userRecord ? 'Save changes' : 'Create user' %></button>
+    </div>
+  </form>
+</section>
+
+<% if (userRecord) { %>
+  <section class="form-panel">
+    <div class="panel-head">
+      <div>
+        <h3>Reset password</h3>
+        <p>Set a new password for <b><%= userRecord.username %></b>.</p>
+      </div>
+    </div>
+
+    <form method="post" action="/admin/users/<%= userRecord.id %>/reset-password" class="form-grid">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+      <label>New password (min 8 chars) *
+        <input type="password" name="new_password" minlength="8" required placeholder="Enter new password">
+      </label>
+
+      <label class="checkbox-label">
+        <span>Force change on next login</span>
+        <input type="checkbox" name="must_change_password" checked>
+      </label>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-danger">Reset user password</button>
+      </div>
+    </form>
+  </section>
+<% } %>
+
+<%- include('partials/footer') %>

@@ -9,6 +9,8 @@
   </div>
 
   <form method="post" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
     <label>Service code *
       <input name="code" value="<%= service ? service.code : '' %>" placeholder="e.g. SRV-DEN-006" required>
     </label>

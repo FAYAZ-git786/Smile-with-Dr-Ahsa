@@ -1,7 +1,9 @@
 <%- include('partials/header', { pageTitle: 'Receipt ' + payment.receipt_number + ' · SmileCare', heading: 'Payment Receipt' }) %>
 
+<% const isPatient = currentUser && currentUser.role === 'Patient'; %>
+
 <div class="page-actions no-print">
-  <a class="btn btn-outline" href="/patients/<%= payment.patient_id %>">← Back to patient</a>
+  <a class="btn btn-outline" href="<%= isPatient ? '/portal' : '/patients/' + payment.patient_id %>">← <%= isPatient ? 'Back to My Portal' : 'Back to patient' %></a>
   <button class="btn btn-primary" onclick="window.print()">Print receipt</button>
 </div>
 

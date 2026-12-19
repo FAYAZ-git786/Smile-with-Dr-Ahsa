@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= pageTitle %></title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <span class="brand-mark">✦</span>
+      <div>
+        <strong>SmileCare</strong>
+        <small><%= clinic.name %></small>
+      </div>
+    </div>
+
+    <h1>Sign in to your account</h1>
+    <p class="auth-subtitle">Enter your username, email, or Pakistani mobile number (03xx-xxxxxxx).</p>
+
+    <% if (flashMessages && flashMessages.length) { %>
+      <% flashMessages.forEach(function(item) { %>
+        <div class="flash <%= item.category %>"><%= item.message %></div>
+      <% }) %>
+    <% } %>
+
+    <form method="post" action="/login" class="auth-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="next" value="<%= nextUrl %>">
+
+      <label>Username, Email, or Mobile *
+        <input name="identifier" autocomplete="username" required placeholder="e.g. admin or 0300-1234567">
+      </label>
+
+      <label>Password *
+        <input type="password" name="password" autocomplete="current-password" required placeholder="Enter your password">
+      </label>
+
+      <button type="submit" class="btn btn-primary" style="width:100%">Sign In</button>
+    </form>
+
+    <div class="auth-footer">
+      <a class="text-link" href="/">← Back to clinic home</a>
+      <a class="text-link" href="/register">New patient? Register →</a>
+    </div>
+  </div>
+</body>
+</html>

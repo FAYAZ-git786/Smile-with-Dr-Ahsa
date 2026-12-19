@@ -1,5 +1,7 @@
 require('dotenv').config();
 const { applySchema, query, pool } = require('./pool');
+const { hashPassword } = require('../lib/security');
+const { normalizePakistaniPhone } = require('../lib/phone');
 
 const CLINIC_SERVICES = [
   {
@@ -68,6 +70,37 @@ const CLINIC_SERVICES = [
   }
 ];
 
+async function seedDefaultAdmin() {
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  const adminUsername = (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase();
+  const adminEmail = (process.env.ADMIN_EMAIL || 'admin@smilecare.pk').trim().toLowerCase();
+  const adminName = (process.env.ADMIN_NAME || 'Clinic Administrator').trim();
+  const adminPhone = process.env.ADMIN_PHONE ? normalizePakistaniPhone(process.env.ADMIN_PHONE) : null;
+
+  const existing = await query(
+    `SELECT id, username, email FROM users WHERE role = 'Admin' OR username = $1 OR email = $2 LIMIT 1`,
+    [adminUsername, adminEmail]
+  );
+
+  if (existing.rows.length > 0) {
+    console.log(`Admin account already exists (${existing.rows[0].username}); skipping default Admin creation.`);
+    return;
+  }
+
+  if (!adminPassword || adminPassword.length < 8) {
+    console.warn('Warning: ADMIN_PASSWORD is not set (or < 8 chars). Default Admin user was NOT created.');
+    return;
+  }
+
+  const passwordHash = await hashPassword(adminPassword);
+  await query(
+    `INSERT INTO users (username, full_name, email, phone, password_hash, role, is_active, must_change_password)
+     VALUES ($1, $2, $3, $4, $5, 'Admin', TRUE, FALSE)`,
+    [adminUsername, adminName, adminEmail, adminPhone, passwordHash]
+  );
+  console.log(`Default Admin account "${adminUsername}" (${adminEmail}) created successfully.`);
+}
+
 async function main() {
   try {
     await applySchema();
@@ -92,8 +125,9 @@ async function main() {
       );
     }
     console.log(`Seeded ${CLINIC_SERVICES.length} clinic treatment catalog services.`);
+    await seedDefaultAdmin();
   } catch (err) {
-    console.error('Failed to seed clinic treatment catalog:', err.message);
+    console.error('Failed to seed database:', err.message);
     process.exitCode = 1;
   } finally {
     await pool.end();

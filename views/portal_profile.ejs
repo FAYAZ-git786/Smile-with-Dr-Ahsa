@@ -1,0 +1,55 @@
+<%- include('partials/header', { pageTitle: 'My Profile · SmileCare', heading: 'My Profile' }) %>
+
+<section class="form-panel">
+  <div class="panel-head">
+    <div>
+      <h3>Patient profile details</h3>
+      <p>Patient ID: <span class="code"><%= patient.patient_code %></span> &middot; Verified Mobile: <b><%= fmtPhone(patient.phone) %></b></p>
+    </div>
+    <a class="btn btn-outline btn-small" href="/portal">← Back to My Portal</a>
+  </div>
+
+  <form method="post" action="/portal/profile" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+    <label>Full Name *
+      <input name="name" value="<%= patient.name %>" required>
+    </label>
+
+    <label>Verified WhatsApp Mobile
+      <input value="<%= patient.phone ? fmtPhone(patient.phone) : '' %>" disabled>
+    </label>
+
+    <label>CNIC (Optional)
+      <input name="cnic" value="<%= patient.cnic || '' %>" placeholder="xxxxx-xxxxxxx-x">
+    </label>
+
+    <label>Email Address
+      <input type="email" name="email" value="<%= patient.email || '' %>" placeholder="Optional">
+    </label>
+
+    <label>Gender
+      <select name="gender">
+        <option value="">Select gender</option>
+        <% ['Female', 'Male', 'Other'].forEach(function(g) { %>
+          <option value="<%= g %>" <%= patient.gender === g ? 'selected' : '' %>><%= g %></option>
+        <% }) %>
+      </select>
+    </label>
+
+    <label>Date of Birth
+      <input type="date" name="date_of_birth" value="<%= patient.date_of_birth ? fmtDate(patient.date_of_birth) : '' %>">
+    </label>
+
+    <label class="full">Address
+      <input name="address" value="<%= patient.address || '' %>" placeholder="Residential address">
+    </label>
+
+    <div class="form-actions">
+      <a class="btn btn-outline" href="/portal">Cancel</a>
+      <button type="submit" class="btn btn-primary">Update Profile</button>
+    </div>
+  </form>
+</section>
+
+<%- include('partials/footer') %>

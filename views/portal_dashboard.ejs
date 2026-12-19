@@ -1,0 +1,143 @@
+<%- include('partials/header', { pageTitle: 'My Portal · SmileCare', heading: 'Patient Portal' }) %>
+
+<div class="welcome">
+  <div>
+    <span class="eyebrow light">PATIENT SELF-SERVICE PORTAL</span>
+    <h1>Welcome, <%= currentUser.full_name %></h1>
+    <p>Book appointments, view your upcoming visits, track bills &amp; receipts, and manage your profile.</p>
+  </div>
+  <% if (patient) { %>
+    <div class="actions">
+      <a class="btn btn-white" href="/portal/book">＋ Book Appointment</a>
+      <a class="btn btn-outline-light" href="/portal/profile">My Profile</a>
+    </div>
+  <% } %>
+</div>
+
+<% if (!patient) { %>
+  <section class="panel">
+    <div class="empty">
+      Your user account is not yet linked to a clinic patient record. Please contact reception at <%= clinic.phone %> to link your profile.
+    </div>
+  </section>
+<% } else { %>
+  <div class="detail-head">
+    <div>
+      <span class="code"><%= patient.patient_code %></span>
+      <% if (patient.gender) { %><span class="pill"><%= patient.gender %></span><% } %>
+      <h1><%= patient.name %></h1>
+      <p>
+        <%= patient.phone ? fmtPhone(patient.phone) : 'No mobile' %>
+        <% if (patient.cnic) { %> &middot; CNIC: <%= patient.cnic %><% } %>
+        <% if (patient.email) { %> &middot; <%= patient.email %><% } %>
+        <% if (patient.address) { %> &middot; <%= patient.address %><% } %>
+      </p>
+    </div>
+    <div class="actions">
+      <a class="btn btn-outline" href="/portal/profile">Edit Profile</a>
+      <a class="btn btn-primary" href="/portal/book">＋ Book Appointment</a>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>My Appointments</h3>
+          <p><%= appointments.length %> appointment(s)</p>
+        </div>
+        <a class="text-link" href="/portal/book">＋ Book new</a>
+      </div>
+      <% if (appointments.length) { %>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date &amp; Time</th><th>Doctor</th><th>Reason</th><th>Status</th><th class="right">Action</th></tr></thead>
+            <tbody>
+              <% appointments.forEach(function(a) { %>
+                <tr>
+                  <td><b><%= fmtDate(a.appointment_date) %></b><br><small><%= fmtTime(a.appointment_time) %></small></td>
+                  <td><%= a.doctor_name %></td>
+                  <td><%= a.reason %></td>
+                  <td><span class="pill status-<%= a.status.toLowerCase().replace(/\s+/g, '-') %>"><%= a.status %></span></td>
+                  <td class="right">
+                    <% if (['Scheduled', 'Confirmed'].includes(a.status)) { %>
+                      <form method="post" action="/portal/appointments/<%= a.id %>/cancel" class="inline-form" onsubmit="return confirm('Cancel this appointment?')">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button class="btn btn-danger btn-small">Cancel</button>
+                      </form>
+                    <% } else { %>
+                      —
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <div class="empty">No appointments yet. <a class="text-link" href="/portal/book">Book your first visit →</a></div>
+      <% } %>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>My Bills &amp; Invoices</h3>
+          <p><%= invoices.length %> invoice(s)</p>
+        </div>
+      </div>
+      <% if (invoices.length) { %>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Invoice #</th><th>Treatment</th><th class="right">Balance</th><th>Status</th><th class="right">View</th></tr></thead>
+            <tbody>
+              <% invoices.forEach(function(inv) { %>
+                <tr>
+                  <td><span class="code"><%= inv.invoice_number %></span></td>
+                  <td><%= inv.treatment_name || '—' %></td>
+                  <td class="right amount-amber"><%= money(inv.balance_due) %></td>
+                  <td><span class="pill status-<%= inv.status.toLowerCase() %>"><%= inv.status %></span></td>
+                  <td class="right"><a class="text-link" href="/portal/invoices/<%= inv.id %>">Open →</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <div class="empty">No invoices generated yet.</div>
+      <% } %>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>My Payment Receipts</h3>
+        <p><%= payments.length %> payment(s)</p>
+      </div>
+    </div>
+    <% if (payments.length) { %>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Receipt #</th><th>Date</th><th>Treatment</th><th>Method</th><th class="right">Amount</th><th class="right">Receipt</th></tr></thead>
+          <tbody>
+            <% payments.forEach(function(p) { %>
+              <tr>
+                <td><span class="code"><%= p.receipt_number %></span></td>
+                <td><%= fmtDate(p.payment_date) %></td>
+                <td><%= p.treatment_name %></td>
+                <td><span class="pill"><%= p.method %></span></td>
+                <td class="right amount"><%= money(p.amount) %></td>
+                <td class="right"><a class="text-link" href="/portal/payments/<%= p.id %>/receipt">Print →</a></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <div class="empty">No payments recorded yet.</div>
+    <% } %>
+  </section>
+<% } %>
+
+<%- include('partials/footer') %>

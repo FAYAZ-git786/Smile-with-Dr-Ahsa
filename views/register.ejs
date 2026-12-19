@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= pageTitle %></title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="auth-body">
+  <div class="auth-card auth-card-wide">
+    <div class="auth-brand">
+      <span class="brand-mark">✦</span>
+      <div>
+        <strong>SmileCare</strong>
+        <small><%= clinic.name %></small>
+      </div>
+    </div>
+
+    <h1>Create Patient Account</h1>
+    <p class="auth-subtitle">
+      Register to book appointments, view your bills, and receive WhatsApp updates. Your mobile number will be verified with a 6-digit WhatsApp OTP.
+    </p>
+
+    <% if (flashMessages && flashMessages.length) { %>
+      <% flashMessages.forEach(function(item) { %>
+        <div class="flash <%= item.category %>"><%= item.message %></div>
+      <% }) %>
+    <% } %>
+
+    <form method="post" action="/register" class="form-grid">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="next" value="<%= typeof nextUrl !== 'undefined' ? nextUrl : '/portal' %>">
+
+      <label class="full">Full Name *
+        <input name="full_name" required placeholder="e.g. Ayesha Khan">
+      </label>
+
+      <label>WhatsApp Mobile Number *
+        <input name="phone" required placeholder="03xx-xxxxxxx or +923xxxxxxxxx">
+      </label>
+
+      <label>CNIC (Optional)
+        <input name="cnic" placeholder="e.g. 42301-1234567-1">
+      </label>
+
+      <label>Date of Birth
+        <input type="date" name="date_of_birth">
+      </label>
+
+      <label>Gender
+        <select name="gender">
+          <option value="">Select gender</option>
+          <option value="Female">Female</option>
+          <option value="Male">Male</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+
+      <label class="full">Email Address (Optional)
+        <input type="email" name="email" placeholder="Optional">
+      </label>
+
+      <label class="full">Address
+        <input name="address" placeholder="Residential address (optional)">
+      </label>
+
+      <label>Password (min 8 chars) *
+        <input type="password" name="password" minlength="8" autocomplete="new-password" required placeholder="Create password">
+      </label>
+
+      <label>Confirm Password *
+        <input type="password" name="confirm_password" minlength="8" autocomplete="new-password" required placeholder="Repeat password">
+      </label>
+
+      <div class="form-actions" style="justify-content:stretch">
+        <button type="submit" class="btn btn-primary" style="width:100%">Register &amp; Send WhatsApp OTP</button>
+      </div>
+    </form>
+
+    <div class="auth-footer">
+      <a class="text-link" href="/">← Clinic Home</a>
+      <a class="text-link" href="/login">Already registered? Sign In →</a>
+    </div>
+  </div>
+</body>
+</html>

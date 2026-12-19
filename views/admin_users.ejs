@@ -1,0 +1,89 @@
+<%- include('partials/header', { pageTitle: 'User Management · SmileCare', heading: 'Users & Staff Access' }) %>
+
+<div class="page-actions">
+  <form class="search filter-bar" method="get" action="/admin/users">
+    <input name="q" value="<%= filters.q %>" placeholder="Search username, name, email, or phone">
+    <select name="role">
+      <option value="">All roles</option>
+      <% allRoles.forEach(function(r) { %>
+        <option value="<%= r %>" <%= filters.role === r ? 'selected' : '' %>><%= r %></option>
+      <% }) %>
+    </select>
+    <select name="status">
+      <option value="">All statuses</option>
+      <option value="active" <%= filters.status === 'active' ? 'selected' : '' %>>Active</option>
+      <option value="disabled" <%= filters.status === 'disabled' ? 'selected' : '' %>>Disabled</option>
+    </select>
+    <button class="btn btn-outline">Filter</button>
+    <% if (filters.q || filters.role || filters.status) { %>
+      <a class="btn btn-outline" href="/admin/users">Reset</a>
+    <% } %>
+  </form>
+  <a class="btn btn-primary" href="/admin/users/add">＋ Create staff account</a>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>System users</h3>
+      <p><%= users.length %> user account(s)</p>
+    </div>
+  </div>
+  <% if (users && users.length) { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Username</th>
+            <th>Full name</th>
+            <th>Role</th>
+            <th>Mobile / Email</th>
+            <th>Status</th>
+            <th>Last login</th>
+            <th class="right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% users.forEach(function(u) { %>
+            <tr>
+              <td><span class="code"><%= u.username %></span></td>
+              <td>
+                <b><%= u.full_name %></b>
+                <% if (u.patient_code) { %><span class="code"><%= u.patient_code %></span><% } %>
+                <% if (u.must_change_password) { %><span class="pill pill-warn">Temp pwd</span><% } %>
+              </td>
+              <td><span class="pill"><%= u.role %></span></td>
+              <td>
+                <%= u.phone ? fmtPhone(u.phone) : '—' %>
+                <% if (u.email) { %><br><small><%= u.email %></small><% } %>
+              </td>
+              <td>
+                <span class="pill <%= u.is_active ? 'status-completed' : 'status-cancelled' %>">
+                  <%= u.is_active ? 'Active' : 'Disabled' %>
+                </span>
+              </td>
+              <td><%= u.last_login_at ? fmtDateTime(u.last_login_at) : 'Never' %></td>
+              <td class="right">
+                <div class="actions justify-end">
+                  <a class="btn btn-outline btn-small" href="/admin/users/<%= u.id %>/edit">Edit / Reset</a>
+                  <% if (u.id !== currentUser.id) { %>
+                    <form method="post" action="/admin/users/<%= u.id %>/toggle" class="inline-form">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button class="btn <%= u.is_active ? 'btn-danger' : 'btn-outline' %> btn-small">
+                        <%= u.is_active ? 'Disable' : 'Enable' %>
+                      </button>
+                    </form>
+                  <% } %>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <div class="empty">No matching user accounts found.</div>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

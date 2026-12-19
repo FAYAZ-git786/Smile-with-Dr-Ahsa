@@ -9,6 +9,8 @@
   </div>
 
   <form method="post" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
     <% if (!patient) { %>
       <label>Patient ID *
         <input name="patient_code" value="<%= suggestedCode || '' %>" placeholder="e.g. P-001" required>
@@ -23,8 +25,12 @@
       <input name="name" value="<%= patient ? patient.name : '' %>" required placeholder="Patient full name">
     </label>
 
-    <label>Phone number
-      <input name="phone" value="<%= patient ? (patient.phone || '') : '' %>" placeholder="e.g. 0300-1234567">
+    <label>Mobile number (Pakistani: 03xx-xxxxxxx or +92)
+      <input name="phone" value="<%= patient && patient.phone ? fmtPhone(patient.phone) : '' %>" placeholder="e.g. 0300-1234567 or +923001234567">
+    </label>
+
+    <label>CNIC (Optional)
+      <input name="cnic" value="<%= patient && patient.cnic ? patient.cnic : '' %>" placeholder="e.g. 42301-1234567-1">
     </label>
 
     <label>Email address
@@ -55,6 +61,13 @@
     <label class="full">Clinic notes
       <textarea name="notes" rows="3" placeholder="Additional administrative or visit notes"><%= patient ? (patient.notes || '') : '' %></textarea>
     </label>
+
+    <% if (!patient) { %>
+      <label class="checkbox-label full">
+        <span>Create Patient Portal account &amp; send temporary password on WhatsApp (requires mobile number; forces password change at first login)</span>
+        <input type="checkbox" name="create_account" checked>
+      </label>
+    <% } %>
 
     <div class="form-actions">
       <a class="btn btn-outline" href="<%= patient ? '/patients/' + patient.id : '/patients' %>">Cancel</a>

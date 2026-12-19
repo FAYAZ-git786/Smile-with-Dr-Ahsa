@@ -9,6 +9,8 @@
   </div>
 
   <form method="post" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
     <% if (!treatment && catalog && catalog.length) { %>
       <label class="full">Select from Services Catalog (optional auto-fill)
         <select name="catalog_id" id="treatment-catalog">

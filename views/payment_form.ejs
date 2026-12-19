@@ -1,5 +1,7 @@
 <%- include('partials/header', { pageTitle: 'Record payment · SmileCare', heading: 'Record payment' }) %>
 
+<% const isAdmin = currentUser && currentUser.role === 'Admin'; %>
+
 <section class="form-panel">
   <div class="panel-head">
     <div>
@@ -15,6 +17,8 @@
   </div>
 
   <form method="post" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
     <label>Payment amount (PKR) *
       <input type="number" name="amount" min="1" step="1" required placeholder="e.g. 5000" value="<%= treatment.balance > 0 ? Math.round(treatment.balance) : '' %>">
     </label>
@@ -72,9 +76,12 @@
               <td class="right">
                 <div class="actions justify-end">
                   <a class="text-link" href="/payments/<%= h.id %>/receipt">Receipt</a>
-                  <form method="post" action="/payments/<%= h.id %>/delete" onsubmit="return confirm('Delete this payment receipt?')">
-                    <button class="btn btn-danger btn-small">Delete</button>
-                  </form>
+                  <% if (isAdmin) { %>
+                    <form method="post" action="/payments/<%= h.id %>/delete" onsubmit="return confirm('Delete this payment receipt?')">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button class="btn btn-danger btn-small">Delete</button>
+                    </form>
+                  <% } %>
                 </div>
               </td>
             </tr>

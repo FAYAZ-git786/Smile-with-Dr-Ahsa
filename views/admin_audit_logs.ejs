@@ -1,0 +1,104 @@
+<%- include('partials/header', { pageTitle: 'Audit Logs · SmileCare', heading: 'System Audit Logs' }) %>
+
+<div class="page-actions">
+  <form class="search filter-bar" method="get" action="/admin/audit-logs" style="max-width:none;flex-wrap:wrap">
+    <input name="q" value="<%= filters.q %>" placeholder="Search summary or user">
+    <select name="action">
+      <option value="">All actions</option>
+      <% ['CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT', 'PASSWORD_RESET'].forEach(function(act) { %>
+        <option value="<%= act %>" <%= filters.action === act ? 'selected' : '' %>><%= act %></option>
+      <% }) %>
+    </select>
+    <select name="entity_type">
+      <option value="">All entities</option>
+      <% ['patient', 'appointment', 'treatment', 'invoice', 'payment', 'catalog', 'user', 'auth'].forEach(function(ent) { %>
+        <option value="<%= ent %>" <%= filters.entityType === ent ? 'selected' : '' %>><%= ent %></option>
+      <% }) %>
+    </select>
+    <select name="user_id">
+      <option value="">All users</option>
+      <% users.forEach(function(u) { %>
+        <option value="<%= u.id %>" <%= String(filters.userId) === String(u.id) ? 'selected' : '' %>><%= u.full_name %> (<%= u.role %>)</option>
+      <% }) %>
+    </select>
+    <input type="date" name="date_from" value="<%= filters.dateFrom %>" title="From date">
+    <input type="date" name="date_to" value="<%= filters.dateTo %>" title="To date">
+    <button class="btn btn-outline">Filter</button>
+    <% if (filters.q || filters.action || filters.entityType || filters.userId || filters.dateFrom || filters.dateTo) { %>
+      <a class="btn btn-outline" href="/admin/audit-logs">Reset</a>
+    <% } %>
+  </form>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Activity trail (Asia/Karachi)</h3>
+      <p><%= total %> matching event(s) &middot; Page <%= page %> of <%= totalPages %></p>
+    </div>
+  </div>
+
+  <% if (logs && logs.length) { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Actor</th>
+            <th>Action</th>
+            <th>Entity</th>
+            <th>Summary</th>
+            <th>Changes (Old → New)</th>
+            <th>IP</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% logs.forEach(function(log) { %>
+            <tr>
+              <td><%= fmtDateTime(log.created_at) %></td>
+              <td>
+                <b><%= log.actor_name || 'System' %></b><br>
+                <small><%= log.actor_role || '' %></small>
+              </td>
+              <td><span class="pill"><%= log.action %></span></td>
+              <td><span class="code"><%= log.entity_type %><%= log.entity_id ? ' #' + log.entity_id : '' %></span></td>
+              <td style="white-space:normal;min-width:220px"><%= log.summary %></td>
+              <td style="white-space:normal;min-width:220px">
+                <% if (log.old_values || log.new_values) { %>
+                  <details>
+                    <summary class="text-link" style="cursor:pointer">Inspect JSON</summary>
+                    <% if (log.old_values) { %>
+                      <div class="audit-json"><b>Old:</b> <code><%= JSON.stringify(log.old_values) %></code></div>
+                    <% } %>
+                    <% if (log.new_values) { %>
+                      <div class="audit-json"><b>New:</b> <code><%= JSON.stringify(log.new_values) %></code></div>
+                    <% } %>
+                  </details>
+                <% } else { %>
+                  —
+                <% } %>
+              </td>
+              <td><small><%= log.ip_address || '—' %></small></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+
+    <% if (totalPages > 1) { %>
+      <div class="actions" style="justify-content:flex-end;margin-top:16px">
+        <% const qBase = `q=${encodeURIComponent(filters.q)}&action=${encodeURIComponent(filters.action)}&entity_type=${encodeURIComponent(filters.entityType)}&user_id=${encodeURIComponent(filters.userId)}&date_from=${encodeURIComponent(filters.dateFrom)}&date_to=${encodeURIComponent(filters.dateTo)}`; %>
+        <% if (page > 1) { %>
+          <a class="btn btn-outline btn-small" href="/admin/audit-logs?<%= qBase %>&page=<%= page - 1 %>">← Previous</a>
+        <% } %>
+        <% if (page < totalPages) { %>
+          <a class="btn btn-outline btn-small" href="/admin/audit-logs?<%= qBase %>&page=<%= page + 1 %>">Next →</a>
+        <% } %>
+      </div>
+    <% } %>
+  <% } else { %>
+    <div class="empty">No audit events match your filters.</div>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

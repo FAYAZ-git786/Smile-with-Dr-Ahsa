@@ -1,17 +1,44 @@
 require('dotenv').config();
+process.env.TZ = process.env.TZ || 'Asia/Karachi';
+
+const crypto = require('crypto');
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
+const session = require('express-session');
+const pgSession = require('connect-pg-simple')(session);
 
-const { applySchema } = require('./db/pool');
+const { pool, applySchema } = require('./db/pool');
 const { flashMiddleware } = require('./lib/flash');
-const { formatMoney, formatDateInput, formatTimeShort } = require('./lib/formatters');
+const {
+  formatMoney,
+  formatDateInput,
+  formatDateTimePKT,
+  formatTimeShort,
+  formatPhone
+} = require('./lib/formatters');
+const { attachCurrentUser, csrfProtection } = require('./lib/middleware');
+const authRoutes = require('./routes/auth');
+const adminRoutes = require('./routes/admin');
+const portalRoutes = require('./routes/portal');
 const webRoutes = require('./routes/web');
 const apiRoutes = require('./routes/api');
 
-function createApp() {
-  const app = express();
+function resolveSessionSecret() {
+  const configured = (process.env.SESSION_SECRET || '').trim();
+  if (configured) return configured;
 
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SESSION_SECRET environment variable must be set in production.');
+  }
+  return crypto.randomBytes(32).toString('hex');
+}
+
+function createApp({ useMemorySession = false } = {}) {
+  const app = express();
+  const isProd = process.env.NODE_ENV === 'production';
+
+  app.set('trust proxy', 1);
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, 'views'));
 
@@ -23,23 +50,54 @@ function createApp() {
   app.use(express.urlencoded({ extended: true }));
   app.use(express.json());
   app.use('/static', express.static(path.join(__dirname, 'static')));
-  app.use(flashMiddleware);
 
-  // Template locals & clinic branding
+  const sessionOptions = {
+    name: 'smilecare.sid',
+    secret: resolveSessionSecret(),
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isProd,
+      maxAge: 12 * 60 * 60 * 1000
+    }
+  };
+
+  if (!useMemorySession) {
+    sessionOptions.store = new pgSession({
+      pool,
+      tableName: 'user_sessions',
+      createTableIfMissing: true
+    });
+  }
+
+  app.use(session(sessionOptions));
+
+  // Template locals & clinic branding (available to all middlewares & error views)
   app.use((req, res, next) => {
     res.locals.clinic = {
       name: process.env.CLINIC_NAME || 'Smile With Dr. Asha Dental & Skin Clinic',
-      subtitle: process.env.CLINIC_SUBTITLE || 'Clifton Centre, Block 5, Clifton, Karachi',
+      subtitle: process.env.CLINIC_SUBTITLE || 'Clifton Centre, Office #4, Block 5, Clifton, Karachi',
       phone: process.env.CLINIC_PHONE || '+92-300-0000000'
     };
     res.locals.money = formatMoney;
     res.locals.fmtDate = formatDateInput;
+    res.locals.fmtDateTime = formatDateTimePKT;
     res.locals.fmtTime = formatTimeShort;
+    res.locals.fmtPhone = formatPhone;
     res.locals.activeNav = '';
     next();
   });
 
+  app.use(flashMiddleware);
+  app.use(attachCurrentUser);
+  app.use(csrfProtection);
+
   app.use('/api/v1', apiRoutes);
+  app.use('/', authRoutes);
+  app.use('/admin', adminRoutes);
+  app.use('/portal', portalRoutes);
   app.use('/', webRoutes);
 
   // 404 handler

@@ -1,0 +1,87 @@
+<%- include('partials/header', { pageTitle: 'Book Appointment · SmileCare', heading: 'Book Appointment' }) %>
+
+<section class="form-panel">
+  <div class="panel-head">
+    <div>
+      <h3>Schedule your clinic visit</h3>
+      <p>Choose your service, preferred doctor, date, and time at <%= clinic.name %>.</p>
+    </div>
+    <a class="btn btn-outline btn-small" href="/portal">← Back to My Portal</a>
+  </div>
+
+  <form method="post" action="/portal/book" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+    <label>Service / Treatment (Optional)
+      <select name="catalog_id" id="portal-catalog">
+        <option value="">General Consultation</option>
+        <% catalog.forEach(function(s) { %>
+          <option value="<%= s.id %>" data-name="<%= s.name %>">
+            <%= s.name %> — <%= money(s.default_fee) %> (<%= s.duration_minutes %> min)
+          </option>
+        <% }) %>
+      </select>
+    </label>
+
+    <% if (doctors && doctors.length) { %>
+      <label>Preferred Doctor
+        <select name="doctor_id" id="portal-doctor-select">
+          <option value="">Dr. Asha (Clinic Lead)</option>
+          <% doctors.forEach(function(d) { %>
+            <option value="<%= d.id %>" data-name="<%= d.full_name %>"><%= d.full_name %></option>
+          <% }) %>
+        </select>
+      </label>
+      <input type="hidden" name="doctor_name" id="portal-doctor-name" value="Dr. Asha">
+    <% } else { %>
+      <label>Doctor
+        <input name="doctor_name" value="Dr. Asha" readonly>
+      </label>
+    <% } %>
+
+    <label>Appointment Date *
+      <input type="date" name="appointment_date" min="<%= today %>" value="<%= today %>" required>
+    </label>
+
+    <label>Preferred Time *
+      <input type="time" name="appointment_time" value="11:00" required>
+    </label>
+
+    <label class="full">Reason for Visit *
+      <input name="reason" id="portal-reason" required placeholder="e.g. Dental consultation, Teeth whitening, Hydra treatment">
+    </label>
+
+    <label class="full">Notes for Doctor / Reception (Optional)
+      <textarea name="notes" rows="2" placeholder="Any preferences or symptoms"></textarea>
+    </label>
+
+    <div class="form-actions">
+      <a class="btn btn-outline" href="/portal">Cancel</a>
+      <button type="submit" class="btn btn-primary">Confirm Appointment</button>
+    </div>
+  </form>
+
+  <script>
+    (function() {
+      var cat = document.getElementById('portal-catalog');
+      var reason = document.getElementById('portal-reason');
+      if (cat && reason) {
+        cat.addEventListener('change', function() {
+          var opt = cat.options[cat.selectedIndex];
+          var name = opt ? opt.getAttribute('data-name') : '';
+          if (name) reason.value = name;
+        });
+      }
+      var docSel = document.getElementById('portal-doctor-select');
+      var docName = document.getElementById('portal-doctor-name');
+      if (docSel && docName) {
+        docSel.addEventListener('change', function() {
+          var opt = docSel.options[docSel.selectedIndex];
+          docName.value = (opt && opt.getAttribute('data-name')) || 'Dr. Asha';
+        });
+      }
+    })();
+  </script>
+</section>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= pageTitle %></title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="public-body">
+  <header class="public-nav">
+    <div class="public-container nav-inner">
+      <a href="/" class="public-brand">
+        <span class="brand-mark">✦</span>
+        <div>SmileCare<small>DR. ASHA DENTAL &amp; SKIN CLINIC</small></div>
+      </a>
+      <div class="actions">
+        <a class="btn btn-outline" href="/register">Patient Register</a>
+        <a class="btn btn-primary" href="/login">Sign In</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="public-container">
+    <section class="public-hero">
+      <div>
+        <span class="eyebrow light">CLIFTON CENTRE, BLOCK 5, CLIFTON, KARACHI</span>
+        <h1>Smile With Dr. Asha Dental &amp; Skin Clinic</h1>
+        <p>Comprehensive dental care, orthodontics, cosmetic whitening, and clinical skin rejuvenation in Clifton, Karachi.</p>
+        <div class="actions" style="margin-top:22px">
+          <a class="btn btn-white" href="/register?next=/portal/book">Book Appointment (Register)</a>
+          <a class="btn btn-outline-light" href="/login?next=/portal/book">Already Have an Account? Sign In</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat">
+        <span class="stat-icon aqua">✦</span>
+        <span class="stat-label">Location</span>
+        <strong>Clifton, Karachi</strong>
+        <small><%= clinic.subtitle %></small>
+      </div>
+      <div class="stat">
+        <span class="stat-icon blue">◷</span>
+        <span class="stat-label">Appointments</span>
+        <strong>Patient Portal</strong>
+        <small>Sign in to view visits, bills, and treatment progress</small>
+      </div>
+      <div class="stat">
+        <span class="stat-icon green">₨</span>
+        <span class="stat-label">Transparent Billing</span>
+        <strong>PKR Installments</strong>
+        <small>Clear treatment plans &amp; itemized receipts</small>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Our Dental &amp; Skin Services</h3>
+          <p>Standard treatments available at <%= clinic.name %></p>
+        </div>
+        <a class="btn btn-primary btn-small" href="/login?next=/portal/book">Sign In / Register to Book →</a>
+      </div>
+      <% if (services && services.length) { %>
+        <div class="service-grid">
+          <% services.forEach(function(s) { %>
+            <div class="service-card">
+              <span class="pill"><%= s.category %></span>
+              <h4><%= s.name %></h4>
+              <p><%= s.description || 'Clinical consultation and procedure.' %></p>
+              <div class="service-meta">
+                <b><%= money(s.default_fee) %></b>
+                <small><%= s.duration_minutes %> min</small>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <div class="empty">Sign in to access clinic services and appointments.</div>
+      <% } %>
+    </section>
+  </main>
+
+  <footer>
+    SmileCare &middot; <%= clinic.name %> &middot; <%= clinic.subtitle %>
+  </footer>
+</body>
+</html>
