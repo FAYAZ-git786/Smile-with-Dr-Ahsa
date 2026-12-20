@@ -17,6 +17,12 @@ services:
         value: production
       - key: PGSSL
         value: "true"
+      - key: CLINIC_PHONE
+        value: "+92-337-2428388"
+      - key: CLINIC_WHATSAPP
+        value: "923372428388"
+      - key: WHATSAPP_MODE
+        value: web_free
       - key: SESSION_SECRET
         generateValue: true
       - key: DATABASE_URL

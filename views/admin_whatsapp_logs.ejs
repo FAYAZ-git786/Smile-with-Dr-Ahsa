@@ -1,7 +1,34 @@
-<%- include('partials/header', { pageTitle: 'WhatsApp Queue & Logs · SmileCare', heading: 'WhatsApp Alerts (Free Web Mode)' }) %>
+<%- include('partials/header', { pageTitle: 'WhatsApp Queue & Logs · SmileCare', heading: whatsappMode === 'cloud_api' ? 'WhatsApp Alerts (Cloud API)' : 'WhatsApp Queue & Logs' }) %>
+
+<% const routeBase = typeof basePath !== 'undefined' && basePath ? basePath : '/whatsapp-logs'; %>
+
+<div class="wa-mode-bar">
+  <div>
+    <b>Clinic Reception WhatsApp: <%= clinic.phone %></b>
+    <p>
+      <% if (whatsappMode === 'cloud_api' && whatsappConfigured) { %>
+        Auto-send is active via Meta WhatsApp Cloud API from <b><%= clinic.phone %></b>.
+      <% } else { %>
+        Free Mode opens WhatsApp using the account logged into this browser/app.
+        To avoid sending from your personal number on desktop, choose <b>WhatsApp Web (Browser)</b> and keep <b><%= clinic.phone %></b> logged into <code>web.whatsapp.com</code> (or configure Meta Cloud API in <code>.env</code> for automatic sending).
+      <% } %>
+    </p>
+  </div>
+  <% if (whatsappMode !== 'cloud_api') { %>
+    <div class="wa-target-control">
+      <label>
+        Open links in:
+        <select data-wa-target-select>
+          <option value="web">WhatsApp Web (Browser — Recommended on PC)</option>
+          <option value="app">WhatsApp App (wa.me — Recommended on Mobile)</option>
+        </select>
+      </label>
+    </div>
+  <% } %>
+</div>
 
 <div class="page-actions">
-  <form class="search filter-bar" method="get" action="/admin/whatsapp-logs" style="max-width:none;flex-wrap:wrap">
+  <form class="search filter-bar" method="get" action="<%= routeBase %>" style="max-width:none;flex-wrap:wrap">
     <input name="q" value="<%= filters.q %>" placeholder="Search phone, patient, or message text">
     <select name="status">
       <option value="">All statuses</option>
@@ -26,11 +53,11 @@
     </select>
     <button class="btn btn-outline">Filter</button>
     <% if (filters.q || filters.status || filters.templateName) { %>
-      <a class="btn btn-outline" href="/admin/whatsapp-logs">Reset</a>
+      <a class="btn btn-outline" href="<%= routeBase %>">Reset</a>
     <% } %>
   </form>
 
-  <form method="post" action="/admin/whatsapp-logs/run-reminders" class="inline-form">
+  <form method="post" action="<%= routeBase %>/run-reminders" class="inline-form">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <button type="submit" class="btn btn-primary">Generate Today's Reminders</button>
   </form>
@@ -88,22 +115,26 @@
                 <% } %>
               </td>
               <td class="right">
-                <% if (whatsappMode !== 'cloud_api' && log.waUrl) { %>
-                  <form method="post" action="/admin/whatsapp-logs/<%= log.id %>/retry" target="_blank" class="inline-form" onsubmit="setTimeout(function(){ window.location.reload(); }, 700)">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <input type="hidden" name="open_wa" value="1">
-                    <button type="submit" class="btn btn-primary btn-small">
-                      <%= log.status === 'sent_wa_web' ? 'Send Again (Free)' : 'Send Free (WA Web)' %>
-                    </button>
-                  </form>
-                <% } else if (log.status !== 'sent') { %>
-                  <form method="post" action="/admin/whatsapp-logs/<%= log.id %>/retry" class="inline-form">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button type="submit" class="btn btn-outline btn-small">Retry</button>
-                  </form>
-                <% } else { %>
-                  <small>Delivered</small>
-                <% } %>
+                <div class="actions justify-end">
+                  <button type="button" class="btn btn-outline btn-small" data-copy-text="<%= log.message_body %>">Copy</button>
+                  <% if (whatsappMode !== 'cloud_api' && log.waUrl) { %>
+                    <form method="post" action="<%= routeBase %>/<%= log.id %>/retry" target="_blank" class="inline-form" onsubmit="setTimeout(function(){ window.location.reload(); }, 700)">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <input type="hidden" name="open_wa" value="1">
+                      <input type="hidden" name="wa_target" value="web">
+                      <button type="submit" class="btn btn-primary btn-small">
+                        <%= log.status === 'sent_wa_web' ? 'Send Again (Free)' : 'Send Free (WA Web)' %>
+                      </button>
+                    </form>
+                  <% } else if (log.status !== 'sent') { %>
+                    <form method="post" action="<%= routeBase %>/<%= log.id %>/retry" class="inline-form">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button type="submit" class="btn btn-outline btn-small">Retry</button>
+                    </form>
+                  <% } else { %>
+                    <small>Delivered</small>
+                  <% } %>
+                </div>
               </td>
             </tr>
           <% }) %>
@@ -115,10 +146,10 @@
       <div class="actions" style="justify-content:flex-end;margin-top:16px">
         <% const qBase = `q=${encodeURIComponent(filters.q)}&status=${encodeURIComponent(filters.status)}&template_name=${encodeURIComponent(filters.templateName)}`; %>
         <% if (page > 1) { %>
-          <a class="btn btn-outline btn-small" href="/admin/whatsapp-logs?<%= qBase %>&page=<%= page - 1 %>">← Previous</a>
+          <a class="btn btn-outline btn-small" href="<%= routeBase %>?<%= qBase %>&page=<%= page - 1 %>">← Previous</a>
         <% } %>
         <% if (page < totalPages) { %>
-          <a class="btn btn-outline btn-small" href="/admin/whatsapp-logs?<%= qBase %>&page=<%= page + 1 %>">Next →</a>
+          <a class="btn btn-outline btn-small" href="<%= routeBase %>?<%= qBase %>&page=<%= page + 1 %>">Next →</a>
         <% } %>
       </div>
     <% } %>

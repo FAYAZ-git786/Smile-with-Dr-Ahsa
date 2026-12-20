@@ -71,7 +71,20 @@
       <h3><%= isDoctor ? "My today's appointments" : "Today's appointments" %></h3>
       <p>Scheduled patient visits for today</p>
     </div>
-    <a class="text-link" href="/appointments">Manage schedule →</a>
+    <div class="actions">
+      <% if (whatsappMode !== 'cloud_api') { %>
+        <div class="wa-target-control">
+          <label>
+            WhatsApp:
+            <select data-wa-target-select aria-label="WhatsApp target channel">
+              <option value="web">WhatsApp Web (Browser)</option>
+              <option value="app">WhatsApp App (wa.me)</option>
+            </select>
+          </label>
+        </div>
+      <% } %>
+      <a class="text-link" href="/appointments">Manage schedule →</a>
+    </div>
   </div>
   <% if (todayAppointments && todayAppointments.length) { %>
     <div class="table-wrap">
@@ -108,7 +121,8 @@
                     <form method="post" action="/appointments/<%= a.id %>/notify" target="_blank" class="inline-form" onsubmit="setTimeout(function(){ window.location.reload(); }, 700)">
                       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                       <input type="hidden" name="open_wa" value="1">
-                      <button type="submit" class="btn <%= a.turn_notified ? 'btn-outline' : 'btn-primary' %> btn-small" title="Open WhatsApp Web with pre-filled Turn Alert (Free)">
+                      <input type="hidden" name="wa_target" value="web">
+                      <button type="submit" class="btn <%= a.turn_notified ? 'btn-outline' : 'btn-primary' %> btn-small" title="Open WhatsApp with pre-filled Turn Alert">
                         <%= a.turn_notified ? 'WhatsApp Again' : 'WhatsApp Alert' %>
                       </button>
                     </form>

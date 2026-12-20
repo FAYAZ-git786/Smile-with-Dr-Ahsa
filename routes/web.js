@@ -11,8 +11,12 @@ const {
   sendAppointmentConfirmationWhatsApp,
   sendTurnAlertWhatsApp,
   sendInvoiceBillWhatsApp,
-  sendPaymentReceiptWhatsApp
+  sendPaymentReceiptWhatsApp,
+  retryWhatsAppLog,
+  buildWhatsAppWebUrl,
+  buildWhatsAppBrowserUrl
 } = require('../lib/whatsapp');
+const { runDailyReminders } = require('../lib/scheduler');
 const { requireAuth, requireRoles, getClientIp } = require('../lib/middleware');
 
 const router = express.Router();
@@ -24,7 +28,7 @@ function parseId(raw) {
 
 function waFlashAction(wa, label) {
   if (!wa || wa.mode !== 'web_free' || !wa.waUrl) return null;
-  return { url: wa.waUrl, label, external: true };
+  return { url: wa.waUrl, browserUrl: wa.waBrowserUrl || null, label, external: true };
 }
 
 function isDoctorOwner(appointment, user) {
@@ -598,8 +602,11 @@ router.post(
       ipAddress: getClientIp(req)
     });
 
-    if (req.body.open_wa === '1' && wa.waUrl) {
-      return res.redirect(wa.waUrl);
+    if (req.body.open_wa === '1') {
+      const targetUrl = req.body.wa_target === 'web' ? wa.waBrowserUrl : wa.waUrl;
+      if (targetUrl) {
+        return res.redirect(targetUrl);
+      }
     }
 
     if (wa.mode === 'web_free' && wa.waUrl) {
@@ -1123,6 +1130,84 @@ router.post(
 
     req.flash('success', `Receipt ${payment.receipt_number} deleted and invoice balance updated.`);
     return res.redirect(`/patients/${payment.patient_id}`);
+  })
+);
+
+// WhatsApp Queue & Logs (Admin + Receptionist)
+router.get(
+  '/whatsapp-logs',
+  requireRoles('Admin', 'Receptionist'),
+  asyncHandler(async (req, res) => {
+    const status = (req.query.status || '').trim();
+    const templateName = (req.query.template_name || '').trim();
+    const q = (req.query.q || '').trim();
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = 30;
+    const offset = (page - 1) * limit;
+
+    const result = await repo.listWhatsAppLogs({ status, templateName, q, limit, offset });
+    const rowsWithLinks = result.rows.map((row) => ({
+      ...row,
+      waUrl: buildWhatsAppWebUrl(row.phone, row.message_body),
+      waBrowserUrl: buildWhatsAppBrowserUrl(row.phone, row.message_body)
+    }));
+    const totalPages = Math.max(1, Math.ceil(result.total / limit));
+
+    res.render('admin_whatsapp_logs', {
+      activeNav: 'whatsapp_logs',
+      basePath: '/whatsapp-logs',
+      logs: rowsWithLinks,
+      total: result.total,
+      page,
+      totalPages,
+      filters: { status, templateName, q }
+    });
+  })
+);
+
+router.post(
+  '/whatsapp-logs/:id/retry',
+  requireRoles('Admin', 'Receptionist'),
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) {
+      req.flash('error', 'Invalid WhatsApp log ID.');
+      return res.redirect('/whatsapp-logs');
+    }
+
+    const result = await retryWhatsAppLog(id, req.user.id);
+    if (req.body.open_wa === '1') {
+      const targetUrl = req.body.wa_target === 'web' ? result.waBrowserUrl : result.waUrl;
+      if (targetUrl) {
+        return res.redirect(targetUrl);
+      }
+    }
+
+    if (result.mode === 'web_free' && result.waUrl) {
+      req.flash('success', `WhatsApp message #${id} is ready.`, {
+        url: result.waUrl,
+        label: 'Open WhatsApp Web (Free) →',
+        external: true
+      });
+    } else if (result.ok) {
+      req.flash('success', `WhatsApp message #${id} retried and delivered.`);
+    } else {
+      req.flash('error', `Retry status (${result.status || 'failed'}): ${result.error || 'Could not send message.'}`);
+    }
+    return res.redirect('/whatsapp-logs');
+  })
+);
+
+router.post(
+  '/whatsapp-logs/run-reminders',
+  requireRoles('Admin', 'Receptionist'),
+  asyncHandler(async (req, res) => {
+    const summary = await runDailyReminders();
+    req.flash(
+      'success',
+      `Reminder check finished: ${summary.appointmentRemindersAttempted} appointment reminder(s) and ${summary.installmentRemindersAttempted} installment reminder(s) processed.`
+    );
+    return res.redirect('/whatsapp-logs');
   })
 );
 

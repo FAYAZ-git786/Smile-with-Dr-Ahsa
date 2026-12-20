@@ -2,5 +2,91 @@
     SmileCare &middot; <%= clinic.name %> &middot; <%= clinic.subtitle %>
   </footer>
 </main>
+<script>
+(function () {
+  var sidebar = document.getElementById('appSidebar');
+  var toggle = document.getElementById('sidebarToggle');
+  var closeBtn = document.getElementById('sidebarClose');
+  var backdrop = document.getElementById('sidebarBackdrop');
+
+  function setDrawerOpen(open) {
+    if (!sidebar) return;
+    sidebar.classList.toggle('is-open', open);
+    if (backdrop) backdrop.classList.toggle('is-open', open);
+    document.body.classList.toggle('drawer-open', open);
+    if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  if (toggle) toggle.addEventListener('click', function () { setDrawerOpen(!sidebar.classList.contains('is-open')); });
+  if (closeBtn) closeBtn.addEventListener('click', function () { setDrawerOpen(false); });
+  if (backdrop) backdrop.addEventListener('click', function () { setDrawerOpen(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') setDrawerOpen(false);
+  });
+  if (sidebar) {
+    sidebar.querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function () {
+        if (window.innerWidth <= 900) setDrawerOpen(false);
+      });
+    });
+  }
+
+  var WA_STORAGE_KEY = 'smilecare_wa_target';
+  var defaultTarget = window.innerWidth > 900 ? 'web' : 'app';
+  var currentTarget = defaultTarget;
+  try {
+    var saved = localStorage.getItem(WA_STORAGE_KEY);
+    if (saved === 'web' || saved === 'app') currentTarget = saved;
+  } catch (err) {}
+
+  function applyWaTarget(target) {
+    currentTarget = target === 'web' ? 'web' : 'app';
+    try { localStorage.setItem(WA_STORAGE_KEY, currentTarget); } catch (err) {}
+
+    document.querySelectorAll('a[data-wa-app][data-wa-web]').forEach(function (el) {
+      var href = currentTarget === 'web' ? el.getAttribute('data-wa-web') : el.getAttribute('data-wa-app');
+      if (href) el.setAttribute('href', href);
+    });
+    document.querySelectorAll('input[name="wa_target"]').forEach(function (input) {
+      input.value = currentTarget;
+    });
+    document.querySelectorAll('[data-wa-target-select]').forEach(function (sel) {
+      sel.value = currentTarget;
+    });
+  }
+
+  applyWaTarget(currentTarget);
+
+  document.querySelectorAll('[data-wa-target-select]').forEach(function (sel) {
+    sel.addEventListener('change', function () {
+      applyWaTarget(sel.value);
+    });
+  });
+
+  document.querySelectorAll('[data-copy-text]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.getAttribute('data-copy-text') || '';
+      if (!text) return;
+      var orig = btn.textContent;
+      var markCopied = function () {
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = orig; }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(markCopied).catch(function () {});
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); markCopied(); } catch (err) {}
+        document.body.removeChild(ta);
+      }
+    });
+  });
+})();
+</script>
 </body>
 </html>

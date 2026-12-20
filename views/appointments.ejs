@@ -28,6 +28,17 @@
       <h3><%= currentUser && currentUser.role === 'Doctor' ? 'My appointment schedule' : 'Appointment schedule' %></h3>
       <p><%= appointments.length %> appointment(s) found</p>
     </div>
+    <% if (whatsappMode !== 'cloud_api') { %>
+      <div class="wa-target-control">
+        <label>
+          WhatsApp opens in:
+          <select data-wa-target-select>
+            <option value="web">WhatsApp Web (Browser)</option>
+            <option value="app">WhatsApp App (wa.me)</option>
+          </select>
+        </label>
+      </div>
+    <% } %>
   </div>
   <% if (appointments && appointments.length) { %>
     <div class="table-wrap">
@@ -60,8 +71,9 @@
                   <% if (a.patient_phone) { %>
                     <% const confirmText = waHelpers.buildAppointmentConfirmationText({ appointment: a, patient: { name: a.patient_name } }); %>
                     <% const waConfirmUrl = waHelpers.buildWhatsAppWebUrl(a.patient_phone, confirmText); %>
+                    <% const waConfirmBrowserUrl = waHelpers.buildWhatsAppBrowserUrl(a.patient_phone, confirmText); %>
                     <% if (waConfirmUrl) { %>
-                      <a class="btn btn-primary btn-small" href="<%= waConfirmUrl %>" target="_blank" rel="noopener" title="Send confirmation via WhatsApp Web (Free)">
+                      <a class="btn btn-primary btn-small" href="<%= waConfirmUrl %>" data-wa-app="<%= waConfirmUrl %>" data-wa-web="<%= waConfirmBrowserUrl %>" target="_blank" rel="noopener" title="Send confirmation via WhatsApp">
                         WhatsApp
                       </a>
                     <% } %>

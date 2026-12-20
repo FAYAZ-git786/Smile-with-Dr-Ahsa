@@ -13,7 +13,9 @@ const { signInvoiceToken, verifyInvoiceToken, generateInvoicePdfBuffer } = requi
 const { addDaysToISODate } = require('../lib/scheduler');
 const {
   getWhatsAppMode,
+  normalizeWhatsAppDigits,
   buildWhatsAppWebUrl,
+  buildWhatsAppBrowserUrl,
   buildTurnAlertText,
   buildAppointmentConfirmationText,
   buildInvoiceBillText,
@@ -66,8 +68,14 @@ async function verifyUnitHelpers() {
   });
   assert(Buffer.isBuffer(pdfBuf) && pdfBuf.slice(0, 4).toString() === '%PDF', 'Generated buffer must be a valid PDF');
 
+  assert.strictEqual(normalizeWhatsAppDigits('0337-2428388'), '923372428388');
+  assert.strictEqual(normalizeWhatsAppDigits('00923372428388'), '923372428388');
+  assert.strictEqual(normalizeWhatsAppDigits('+92-337-2428388'), '923372428388');
+
   const waUrl = buildWhatsAppWebUrl('923001234567', 'Hello SmileCare');
   assert.strictEqual(waUrl, 'https://wa.me/923001234567?text=Hello%20SmileCare');
+  const waBrowserUrl = buildWhatsAppBrowserUrl('0337-2428388', 'Hello SmileCare');
+  assert.strictEqual(waBrowserUrl, 'https://web.whatsapp.com/send?phone=923372428388&text=Hello%20SmileCare');
   const turnText = buildTurnAlertText({ appointment: { token_number: 3 }, patient: { name: 'Ayesha' } });
   assert(turnText.includes('Token No: 3') && turnText.includes('Ayesha'), 'Turn alert text must include patient and token');
   console.log('Verified password hashing, OTP, CNIC, phone normalization, PDF generation, WhatsApp Web links, and scheduler dates.');
@@ -82,14 +90,17 @@ async function verifyTemplates() {
       name: 'Smile With Dr. Asha Dental & Skin Clinic',
       subtitle: 'Clifton, Karachi',
       phone: '+92-337-2428388',
+      whatsappDigits: '923372428388',
       telHref: 'tel:+923372428388',
-      whatsappUrl: 'https://wa.me/923372428388?text=Hello'
+      whatsappUrl: 'https://wa.me/923372428388?text=Hello',
+      whatsappBrowserUrl: 'https://web.whatsapp.com/send?phone=923372428388&text=Hello'
     },
     currentUser: { id: 1, username: 'admin', full_name: 'Clinic Admin', role: 'Admin', must_change_password: false, patient_id: 1 },
     csrfToken: 'test-csrf-token',
     whatsappMode: getWhatsAppMode(),
     waHelpers: {
       buildWhatsAppWebUrl,
+      buildWhatsAppBrowserUrl,
       buildAppointmentConfirmationText,
       buildTurnAlertText,
       buildInvoiceBillText,
@@ -183,7 +194,7 @@ async function verifyServerRoutes() {
     });
     assert.strictEqual(csrfFailRes.status, 403, 'Expected 403 when POST lacks CSRF token');
 
-    for (const protectedPath of ['/patients', '/appointments', '/invoices', '/payments', '/admin/users', '/admin/audit-logs', '/portal', '/portal/book', '/portal/profile']) {
+    for (const protectedPath of ['/patients', '/appointments', '/invoices', '/payments', '/whatsapp-logs', '/admin/users', '/admin/audit-logs', '/portal', '/portal/book', '/portal/profile']) {
       const res = await fetch(`${baseUrl}${protectedPath}`, { redirect: 'manual' });
       assert.strictEqual(res.status, 302, `Expected 302 redirect on unauthenticated ${protectedPath}`);
       assert((res.headers.get('location') || '').startsWith('/login'), `Expected redirect to /login for ${protectedPath}`);

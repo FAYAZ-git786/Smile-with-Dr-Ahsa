@@ -17,10 +17,10 @@
   <% } %>
 </div>
 
-<section class="panel" style="padding:16px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+<section class="panel portal-help-bar">
   <div>
     <b>Need help from clinic reception?</b>
-    <span style="color:var(--muted);font-size:12px;margin-left:6px"><%= clinic.subtitle %> &middot; <%= clinic.phone %></span>
+    <span class="portal-help-sub"><%= clinic.subtitle %> &middot; <%= clinic.phone %></span>
   </div>
   <div class="actions">
     <% if (clinic.whatsappUrl) { %>

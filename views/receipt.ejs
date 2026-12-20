@@ -8,8 +8,9 @@
     <% if (!isPatient && payment.patient_phone) { %>
       <% const rcptMsg = waHelpers.buildPaymentReceiptText({ payment, patient: { name: payment.patient_name }, remainingBalance: Math.max(0, Number(payment.invoice_total || 0) - Number(payment.amount || 0)) }); %>
       <% const waRcptUrl = waHelpers.buildWhatsAppWebUrl(payment.patient_phone, rcptMsg); %>
+      <% const waRcptBrowserUrl = waHelpers.buildWhatsAppBrowserUrl(payment.patient_phone, rcptMsg); %>
       <% if (waRcptUrl) { %>
-        <a class="btn btn-outline" href="<%= waRcptUrl %>" target="_blank" rel="noopener">Send via WhatsApp (Free)</a>
+        <a class="btn btn-outline" href="<%= waRcptUrl %>" data-wa-app="<%= waRcptUrl %>" data-wa-web="<%= waRcptBrowserUrl %>" target="_blank" rel="noopener">Send via WhatsApp (Free)</a>
       <% } %>
     <% } %>
     <button class="btn btn-primary" onclick="window.print()">Print receipt</button>

@@ -3,7 +3,7 @@ const repo = require('../db/repository');
 const { asyncHandler } = require('../lib/formatters');
 const { hashPassword } = require('../lib/security');
 const { normalizePakistaniPhone } = require('../lib/phone');
-const { retryWhatsAppLog, buildWhatsAppWebUrl } = require('../lib/whatsapp');
+const { retryWhatsAppLog, buildWhatsAppWebUrl, buildWhatsAppBrowserUrl } = require('../lib/whatsapp');
 const { runDailyReminders } = require('../lib/scheduler');
 const { requireRoles, getClientIp } = require('../lib/middleware');
 
@@ -295,12 +295,14 @@ router.get(
     const result = await repo.listWhatsAppLogs({ status, templateName, q, limit, offset });
     const rowsWithLinks = result.rows.map((row) => ({
       ...row,
-      waUrl: buildWhatsAppWebUrl(row.phone, row.message_body)
+      waUrl: buildWhatsAppWebUrl(row.phone, row.message_body),
+      waBrowserUrl: buildWhatsAppBrowserUrl(row.phone, row.message_body)
     }));
     const totalPages = Math.max(1, Math.ceil(result.total / limit));
 
     res.render('admin_whatsapp_logs', {
       activeNav: 'whatsapp_logs',
+      basePath: '/admin/whatsapp-logs',
       logs: rowsWithLinks,
       total: result.total,
       page,
@@ -320,8 +322,11 @@ router.post(
     }
 
     const result = await retryWhatsAppLog(id, req.user.id);
-    if (req.body.open_wa === '1' && result.waUrl) {
-      return res.redirect(result.waUrl);
+    if (req.body.open_wa === '1') {
+      const targetUrl = req.body.wa_target === 'web' ? result.waBrowserUrl : result.waUrl;
+      if (targetUrl) {
+        return res.redirect(targetUrl);
+      }
     }
 
     if (result.mode === 'web_free' && result.waUrl) {
